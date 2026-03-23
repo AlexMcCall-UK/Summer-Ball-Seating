@@ -1,0 +1,62 @@
+import { createClient } from '@supabase/supabase-js'
+import { NextResponse } from 'next/server'
+
+export async function GET() {
+  try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
+    const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY
+
+    if (!supabaseUrl || !supabaseKey) {
+      return NextResponse.json(
+        { error: 'Missing Supabase configuration' },
+        { status: 500 }
+      )
+    }
+
+    const supabase = createClient(supabaseUrl, supabaseKey)
+
+    // Get all tables
+    const { data: tables, error: tablesError } = await supabase
+      .from('tables')
+      .select('id, table_number, max_seats')
+      .order('table_number', { ascending: true })
+
+    if (tablesError) throw tablesError
+
+    // Get all seats with their table_id and guest_id
+    const { data: seats, error: seatsError } = await supabase
+      .from('seats')
+      .select('id, table_id, guest_id')
+
+    if (seatsError) throw seatsError
+
+    // Calculate occupancy by counting non-null guest_id
+    const occupancy: { [key: string]: number } = {}
+    tables.forEach((table) => {
+      occupancy[table.id] = 0
+    })
+
+    seats.forEach((seat) => {
+      if (seat.guest_id) {
+        occupancy[seat.table_id]++
+      }
+    })
+
+    // Format response
+    const tablesWithOccupancy = tables.map((table) => ({
+      id: table.id,
+      table_number: table.table_number,
+      max_seats: table.max_seats,
+      occupied_seats: occupancy[table.id] || 0,
+      available_seats: table.max_seats - (occupancy[table.id] || 0),
+    }))
+
+    return NextResponse.json({ tables: tablesWithOccupancy })
+  } catch (error) {
+    console.error('Error fetching tables:', error)
+    return NextResponse.json(
+      { error: 'Failed to fetch tables' },
+      { status: 500 }
+    )
+  }
+}
