@@ -31,6 +31,8 @@ export default function SeatingPage() {
   const [loading, setLoading] = useState(true)
   const [formVisible, setFormVisible] = useState(false)
   const [editingSeatedInfo, setEditingSeatedInfo] = useState(false)
+  const [showTableModal, setShowTableModal] = useState(false)
+  const [tableGuests, setTableGuests] = useState<any[]>([])
   const [formData, setFormData] = useState({
     place_card_name: '',
     dietary_requirements: [] as string[],
@@ -106,8 +108,13 @@ export default function SeatingPage() {
                 },
               })
               if (seatInfoResponse.ok) {
-                const seatInfo = await seatInfoResponse.json()
-                setSeatInfo(seatInfo)
+                const seatInfoData = await seatInfoResponse.json()
+                if (seatInfoData && seatInfoData.table_number && seatInfoData.seat_number) {
+                  setSeatInfo({
+                    tableNumber: seatInfoData.table_number,
+                    seatNumber: seatInfoData.seat_number,
+                  })
+                }
               }
             }
           }
@@ -158,6 +165,44 @@ export default function SeatingPage() {
         ? prev.dietary_requirements.filter((d) => d !== requirement)
         : [...prev.dietary_requirements, requirement],
     }))
+  }
+
+  const openTableModal = async () => {
+    console.log('Opening table modal, seatInfo:', seatInfo)
+    if (!seatInfo?.tableNumber) {
+      setError('Unable to load table info')
+      return
+    }
+    try {
+      // If tables aren't loaded yet, load them
+      let currentTables = tables
+      if (currentTables.length === 0) {
+        const tablesResponse = await fetch('/api/tables/list')
+        const tablesData = await tablesResponse.json()
+        currentTables = tablesData.tables
+        setTables(currentTables)
+      }
+
+      // Find the table ID by table number
+      const currentTable = currentTables.find(t => t.table_number === seatInfo.tableNumber)
+      if (!currentTable) {
+        console.error(`Table with number ${seatInfo.tableNumber} not found in:`, currentTables.map(t => t.table_number))
+        setError(`Table ${seatInfo.tableNumber} not found`)
+        return
+      }
+
+      const response = await fetch(`/api/tables/guests?table_id=${currentTable.id}`)
+      if (!response.ok) {
+        throw new Error('Failed to fetch table guests')
+      }
+      const data = await response.json()
+      console.log('Table guests:', data)
+      setTableGuests(data.guests || [])
+      setShowTableModal(true)
+    } catch (err) {
+      console.error('Failed to load table guests:', err)
+      setError(err instanceof Error ? err.message : 'Failed to load table')
+    }
   }
 
   const handleAssignSeat = async () => {
@@ -228,19 +273,38 @@ export default function SeatingPage() {
       if (guestResponse.ok) {
         const guest = await guestResponse.json()
         setGuestData(guest)
+        console.log('Guest data:', guest)
 
         // Load seat info
         if (guest.seat_id) {
+          console.log('Guest has seat_id:', guest.seat_id)
           const seatInfoResponse = await fetch('/api/guests/seat-info', {
             headers: {
               Authorization: `Bearer ${session.session.access_token}`,
             },
           })
+          console.log('Seat info response status:', seatInfoResponse.status)
           if (seatInfoResponse.ok) {
-            const seatInfo = await seatInfoResponse.json()
-            setSeatInfo(seatInfo)
+            const seatInfoData = await seatInfoResponse.json()
+            console.log('Raw seat info data:', seatInfoData)
+            if (seatInfoData && seatInfoData.table_number && seatInfoData.seat_number) {
+              const seatInfo = {
+                tableNumber: seatInfoData.table_number,
+                seatNumber: seatInfoData.seat_number,
+              }
+              console.log('Setting seatInfo to:', seatInfo)
+              setSeatInfo(seatInfo)
+            } else {
+              console.warn('Seat info data missing required fields:', seatInfoData)
+            }
+          } else {
+            console.error('Seat info response not ok:', await seatInfoResponse.text())
           }
+        } else {
+          console.warn('Guest has no seat_id')
         }
+      } else {
+        console.error('Guest response not ok:', await guestResponse.text())
       }
 
       // NOW redirect back to table selection with fresh data already in state
@@ -375,11 +439,11 @@ export default function SeatingPage() {
                   <div className="flex items-center justify-center gap-6 mt-4">
                     <div className="bg-white bg-opacity-20 rounded-lg px-6 py-4 text-center">
                       <p className="text-sm opacity-90">Table</p>
-                      <p className="text-4xl font-bold">{seatInfo.table_number}</p>
+                      <p className="text-4xl font-bold">{seatInfo.tableNumber}</p>
                     </div>
                     <div className="bg-white bg-opacity-20 rounded-lg px-6 py-4 text-center">
                       <p className="text-sm opacity-90">Seat</p>
-                      <p className="text-4xl font-bold">{seatInfo.seat_number}</p>
+                      <p className="text-4xl font-bold">{seatInfo.seatNumber}</p>
                     </div>
                   </div>
                 </div>
@@ -411,6 +475,12 @@ export default function SeatingPage() {
                     className="flex-1 px-4 py-3 rounded-lg bg-white text-blue-600 font-semibold hover:bg-blue-50 transition-colors"
                   >
                     Edit Details
+                  </button>
+                  <button
+                    onClick={openTableModal}
+                    className="flex-1 px-4 py-3 rounded-lg bg-blue-500 hover:bg-blue-600 text-white font-semibold transition-colors"
+                  >
+                    View My Table
                   </button>
                   <button
                     onClick={handleUnassignSeat}
@@ -776,6 +846,75 @@ export default function SeatingPage() {
                 </div>
               </div>
             )}
+          </div>
+        )}
+
+        {/* Table Modal */}
+        {showTableModal && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
+              <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6">
+                <h2 className="text-2xl font-bold">Table {seatInfo?.table_number}</h2>
+                <p className="text-blue-100 mt-1">{tableGuests.length} guests</p>
+              </div>
+
+              <div className="p-6 max-h-96 overflow-y-auto">
+                {tableGuests.length === 0 ? (
+                  <p className="text-gray-500 text-center py-8">No guests at this table yet</p>
+                ) : (
+                  <div className="space-y-3">
+                    {tableGuests.map((guest) => (
+                      <div
+                        key={guest.guest_id}
+                        className={`p-4 rounded-lg border-2 ${
+                          guest.guest?.id === guestData?.id
+                            ? 'border-blue-500 bg-blue-50'
+                            : 'border-gray-200 bg-gray-50'
+                        }`}
+                      >
+                        <div className="flex items-start justify-between">
+                          <div>
+                            <p className="font-semibold text-gray-900">
+                              {guest.guest?.place_card_name || 'Guest'}
+                              {guest.guest?.id === guestData?.id && (
+                                <span className="ml-2 text-xs font-bold text-blue-600">(You)</span>
+                              )}
+                            </p>
+                            <p className="text-sm text-gray-600 mt-1">
+                              Seat {guest.seat_number}
+                            </p>
+                            {guest.guest?.dietary_requirement && (
+                              <p className="text-xs text-gray-500 mt-2">
+                                🍽️ {guest.guest.dietary_requirement}
+                              </p>
+                            )}
+                            {guest.guest?.dietary_other && (
+                              <p className="text-xs text-gray-500">
+                                {guest.guest.dietary_other}
+                              </p>
+                            )}
+                          </div>
+                          <div className="text-right">
+                            <div className="text-2xl font-bold text-blue-600">
+                              {guest.seat_number}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              <div className="border-t p-4 flex gap-3">
+                <button
+                  onClick={() => setShowTableModal(false)}
+                  className="flex-1 px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 font-medium transition-colors"
+                >
+                  Close
+                </button>
+              </div>
+            </div>
           </div>
         )}
       </div>
