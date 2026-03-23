@@ -1,6 +1,7 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import type { Tables as TablesType, Guests } from '@/lib/types'
 
@@ -24,11 +25,13 @@ interface Seat {
 }
 
 export default function SeatingPage() {
+  const router = useRouter()
   const [tables, setTables] = useState<TableWithOccupancy[]>([])
   const [selectedTable, setSelectedTable] = useState<string | null>(null)
   const [seats, setSeats] = useState<Seat[]>([])
   const [guestData, setGuestData] = useState<Guests | null>(null)
   const [loading, setLoading] = useState(true)
+  const [authChecked, setAuthChecked] = useState(false)
   const [formVisible, setFormVisible] = useState(false)
   const [editingSeatedInfo, setEditingSeatedInfo] = useState(false)
   const [showTableModal, setShowTableModal] = useState(false)
@@ -49,13 +52,46 @@ export default function SeatingPage() {
 
   const dietaryOptions = ['Vegetarian', 'Vegan', 'Gluten-free', 'Pescatarian']
 
+  // Check authentication on mount
+  useEffect(() => {
+    const checkAuth = async () => {
+      const { data } = await supabase.auth.getSession()
+      
+      if (!data.session) {
+        router.push('/login')
+        return
+      }
+      
+      setAuthChecked(true)
+    }
+
+    checkAuth()
+  }, [router])
+
   // Fetch tables on mount
   useEffect(() => {
+    if (!authChecked) return
+
     async function loadTables() {
       try {
-        const response = await fetch('/api/tables/list')
-        const data = await response.json()
-        setTables(data.tables)
+        const { data } = await supabase.auth.getSession()
+        if (!data.session) {
+          router.push('/login')
+          return
+        }
+
+        const response = await fetch('/api/tables/list', {
+          headers: {
+            Authorization: `Bearer ${data.session.access_token}`,
+          },
+        })
+        const responseData = await response.json()
+        
+        if (!response.ok) {
+          throw new Error(responseData.error || 'Failed to fetch tables')
+        }
+        
+        setTables(responseData.tables)
       } catch (err) {
         setError('Failed to load tables')
         console.error(err)
@@ -69,7 +105,7 @@ export default function SeatingPage() {
     // Reload every 5 seconds to keep occupancy fresh
     const interval = setInterval(loadTables, 5000)
     return () => clearInterval(interval)
-  }, [])
+  }, [authChecked, router])
 
   // Fetch guest data on mount
   useEffect(() => {
@@ -133,7 +169,14 @@ export default function SeatingPage() {
 
     async function loadSeats() {
       try {
-        const response = await fetch(`/api/seats/select?table_id=${selectedTable}`)
+        const { data: session } = await supabase.auth.getSession()
+        if (!session.session) return
+        
+        const response = await fetch(`/api/seats/select?table_id=${selectedTable}`, {
+          headers: {
+            Authorization: `Bearer ${session.session.access_token}`,
+          },
+        })
         const data = await response.json()
         setSeats(data.seats)
       } catch (err) {
@@ -177,7 +220,14 @@ export default function SeatingPage() {
       // If tables aren't loaded yet, load them
       let currentTables = tables
       if (currentTables.length === 0) {
-        const tablesResponse = await fetch('/api/tables/list')
+        const { data: session } = await supabase.auth.getSession()
+        if (!session.session) return
+        
+        const tablesResponse = await fetch('/api/tables/list', {
+          headers: {
+            Authorization: `Bearer ${session.session.access_token}`,
+          },
+        })
         const tablesData = await tablesResponse.json()
         currentTables = tablesData.tables
         setTables(currentTables)
@@ -191,7 +241,14 @@ export default function SeatingPage() {
         return
       }
 
-      const response = await fetch(`/api/tables/guests?table_id=${currentTable.id}`)
+      const { data: session } = await supabase.auth.getSession()
+      if (!session.session) return
+      
+      const response = await fetch(`/api/tables/guests?table_id=${currentTable.id}`, {
+        headers: {
+          Authorization: `Bearer ${session.session.access_token}`,
+        },
+      })
       if (!response.ok) {
         throw new Error('Failed to fetch table guests')
       }
@@ -367,9 +424,16 @@ export default function SeatingPage() {
       }
 
       // Reload tables to update occupancy
-      const tablesResponse = await fetch('/api/tables/list')
-      const tablesData = await tablesResponse.json()
-      setTables(tablesData.tables)
+      const { data: sessionData } = await supabase.auth.getSession()
+      if (sessionData.session) {
+        const tablesResponse = await fetch('/api/tables/list', {
+          headers: {
+            Authorization: `Bearer ${sessionData.session.access_token}`,
+          },
+        })
+        const tablesData = await tablesResponse.json()
+        setTables(tablesData.tables)
+      }
 
       setTimeout(() => {
         setSuccess(false)

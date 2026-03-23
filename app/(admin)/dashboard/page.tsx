@@ -1,10 +1,12 @@
 'use client'
 
 import { useEffect, useState } from 'react'
+import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import Link from 'next/link'
 
 export default function AdminDashboard() {
+  const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [isAdmin, setIsAdmin] = useState(false)
 
@@ -13,21 +15,23 @@ export default function AdminDashboard() {
       const { data, error } = await supabase.auth.getUser()
       
       if (error || !data.user) {
-        window.location.href = '/login'
+        router.push('/login')
         return
       }
 
       const isUserAdmin = data.user.user_metadata?.is_admin === true
-      setIsAdmin(isUserAdmin)
-      setLoading(false)
-
+      
       if (!isUserAdmin) {
-        window.location.href = '/seating'
+        router.push('/seating')
+        return
       }
+
+      setIsAdmin(true)
+      setLoading(false)
     }
 
     checkAdminStatus()
-  }, [])
+  }, [router])
 
   if (loading) {
     return (

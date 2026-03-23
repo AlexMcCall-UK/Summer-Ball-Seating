@@ -33,7 +33,7 @@ export async function signInWithEmail(email: string) {
   return await supabase.auth.signInWithOtp({
     email,
     options: {
-      emailRedirectTo: `${getBaseUrl()}/auth/callback`,
+      emailRedirectTo: `${getBaseUrl()}/callback`,
     },
   })
 }
