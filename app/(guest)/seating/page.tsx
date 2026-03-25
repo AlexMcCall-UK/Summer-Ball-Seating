@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
 import type { Tables as TablesType, Guests } from '@/lib/types'
 
@@ -49,6 +50,7 @@ export default function SeatingPage() {
     tableNumber: number
     seatNumber: number
   } | null>(null)
+  const [showChangeSeatConfirm, setShowChangeSeatConfirm] = useState(false)
 
   const dietaryOptions = ['Vegetarian', 'Vegan', 'Gluten-free', 'Pescatarian']
 
@@ -84,6 +86,7 @@ export default function SeatingPage() {
           headers: {
             Authorization: `Bearer ${data.session.access_token}`,
           },
+          cache: 'no-store',
         })
         const responseData = await response.json()
         
@@ -227,6 +230,7 @@ export default function SeatingPage() {
           headers: {
             Authorization: `Bearer ${session.session.access_token}`,
           },
+          cache: 'no-store',
         })
         const tablesData = await tablesResponse.json()
         currentTables = tablesData.tables
@@ -318,7 +322,7 @@ export default function SeatingPage() {
       setSelectedSeatId(null)
 
       // Reload tables and guest data BEFORE redirecting
-      const tablesResponse = await fetch('/api/tables/list')
+      const tablesResponse = await fetch('/api/tables/list', { cache: 'no-store' })
       const tablesData = await tablesResponse.json()
       setTables(tablesData.tables)
 
@@ -430,6 +434,7 @@ export default function SeatingPage() {
           headers: {
             Authorization: `Bearer ${sessionData.session.access_token}`,
           },
+          cache: 'no-store',
         })
         const tablesData = await tablesResponse.json()
         setTables(tablesData.tables)
@@ -464,13 +469,23 @@ export default function SeatingPage() {
     <div className="min-h-screen bg-gradient-to-br from-purple-50 to-blue-50 py-12 px-4">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-12 text-center">
-          <h1 className="text-4xl font-bold text-gray-900 mb-2">
-            Summer Ball Seating
-          </h1>
-          <p className="text-gray-600">
-            Select your seat for May 8th at 6pm
-          </p>
+        <div className="mb-12">
+          <div className="flex justify-between items-center mb-6">
+            <div className="text-center flex-1">
+              <h1 className="text-4xl font-bold text-gray-900 mb-2">
+                Summer Ball Seating
+              </h1>
+              <p className="text-gray-600">
+                Select your seat for May 8th at 6pm
+              </p>
+            </div>
+            <Link
+              href="/logout"
+              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-medium transition-colors"
+            >
+              Logout
+            </Link>
+          </div>
         </div>
 
         {/* Status Messages */}
@@ -544,18 +559,19 @@ export default function SeatingPage() {
                     View My Table
                   </button>
                   <button
-                    onClick={handleUnassignSeat}
+                    onClick={() => setShowChangeSeatConfirm(true)}
                     disabled={loading}
                     className="flex-1 px-4 py-3 rounded-lg bg-red-500 hover:bg-red-600 disabled:bg-gray-400 text-white font-semibold transition-colors"
                   >
                     {loading ? 'Changing...' : 'Change Seat'}
                   </button>
                   <button
-                    onClick={async () => {
-                      await supabase.auth.signOut()
+                    onClick={() => {
                       setGuestData(null)
                       setSeatInfo(null)
                       setSelectedTable(null)
+                      setSeats([])
+                      router.push('/logout')
                     }}
                     className="flex-1 px-4 py-3 rounded-lg bg-white bg-opacity-20 hover:bg-opacity-30 text-white font-semibold transition-colors"
                   >
@@ -748,7 +764,7 @@ export default function SeatingPage() {
                   setSeats([])
                   // Reload tables to get fresh occupancy
                   try {
-                    const response = await fetch('/api/tables/list')
+                    const response = await fetch('/api/tables/list', { cache: 'no-store' })
                     const data = await response.json()
                     setTables(data.tables)
                   } catch (err) {
@@ -973,6 +989,44 @@ export default function SeatingPage() {
                   className="flex-1 px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 font-medium transition-colors"
                 >
                   Close
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* Change Seat Confirmation Modal */}
+        {showChangeSeatConfirm && (
+          <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+            <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
+              <div className="p-6">
+                <h2 className="text-2xl font-bold text-gray-900 mb-4">
+                  Change Your Seat?
+                </h2>
+                <p className="text-gray-600 mb-6">
+                  By changing your seat, you will be unassigned from your current seat at Table {seatInfo?.tableNumber}, Seat {seatInfo?.seatNumber}. You'll need to select a new seat.
+                </p>
+                <p className="text-sm text-gray-500 mb-6">
+                  This action cannot be undone until you select a new seat.
+                </p>
+              </div>
+
+              <div className="border-t p-4 flex gap-3">
+                <button
+                  onClick={() => setShowChangeSeatConfirm(false)}
+                  className="flex-1 px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 font-medium transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={() => {
+                    setShowChangeSeatConfirm(false)
+                    handleUnassignSeat()
+                  }}
+                  disabled={loading}
+                  className="flex-1 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:bg-gray-400 text-white font-medium transition-colors"
+                >
+                  {loading ? 'Changing...' : 'Yes, Change Seat'}
                 </button>
               </div>
             </div>

@@ -1,6 +1,8 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextResponse } from 'next/server'
 
+export const revalidate = 0 // Disable caching for this API route
+
 export async function GET() {
   try {
     const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL
@@ -51,7 +53,11 @@ export async function GET() {
       available_seats: table.max_seats - (occupancy[table.id] || 0),
     }))
 
-    return NextResponse.json({ tables: tablesWithOccupancy })
+    const response = NextResponse.json({ tables: tablesWithOccupancy })
+    response.headers.set('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate')
+    response.headers.set('Pragma', 'no-cache')
+    response.headers.set('Expires', '0')
+    return response
   } catch (error) {
     console.error('Error fetching tables:', error)
     return NextResponse.json(
