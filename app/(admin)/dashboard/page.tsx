@@ -4,11 +4,31 @@ import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
 import Link from 'next/link'
+import AdminNav from '@/components/AdminNav'
+import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts'
+import { Users, Check, Mail, Clock } from 'lucide-react'
+import { Invitations, Tables } from '@/lib/types'
+
+interface DashboardStats {
+  totalInvited: number
+  emailSent: number
+  seatsSelected: number
+  pendingEmail: number
+  tableOccupancy: Array<{
+    tableNumber: number
+    occupied: number
+    total: number
+  }>
+}
+
+const COLORS = ['#10b981', '#3b82f6', '#f59e0b']
 
 export default function AdminDashboard() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [isAdmin, setIsAdmin] = useState(false)
+  const [stats, setStats] = useState<DashboardStats | null>(null)
+  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     const checkAdminStatus = async () => {
@@ -27,11 +47,101 @@ export default function AdminDashboard() {
       }
 
       setIsAdmin(true)
-      setLoading(false)
+      await fetchDashboardData()
     }
 
     checkAdminStatus()
-  }, [router])
+  }, []) // remove router from dependency array to prevent re-renders
+
+  const fetchDashboardData = async () => {
+    try {
+      setLoading(true)
+      
+      // Fetch invitations
+      const { data: invitations, error: invError } = await supabase
+        .from('invitations')
+        .select('*')
+      
+      if (invError) throw invError
+
+      // Fetch guests with seat info
+      const { data: guests, error: guestError } = await supabase
+        .from('guests')
+        .select('id, seat_id')
+      
+      if (guestError) throw guestError
+
+      // Fetch tables and seats for occupancy
+      const { data: tables, error: tableError } = await supabase
+        .from('tables')
+        .select('id, table_number, max_seats')
+      
+      if (tableError) throw tableError
+
+      const { data: seats, error: seatError } = await supabase
+        .from('seats')
+        .select('table_id, guest_id')
+      
+      if (seatError) throw seatError
+
+      // Calculate statistics
+      const invitationList = (invitations || []) as Invitations[]
+      const guestList = guests || []
+      const tableList = tables || []
+      const seatList = seats || []
+
+      const totalInvited = invitationList.length
+      const emailSent = invitationList.filter(inv => inv.status === 'sent').length
+      const pendingEmail = invitationList.filter(inv => inv.status === 'pending').length
+      const seatsSelected = guestList.filter(g => g.seat_id !== null).length
+
+      // Calculate table occupancy
+      const tableOccupancy = tableList.map(table => {
+        const occupiedSeats = seatList.filter(
+          s => s.table_id === table.id && s.guest_id !== null
+        ).length
+        return {
+          tableNumber: table.table_number,
+          occupied: occupiedSeats,
+          total: table.max_seats,
+        }
+      })
+
+      setStats({
+        totalInvited,
+        emailSent,
+        seatsSelected,
+        pendingEmail,
+        tableOccupancy,
+      })
+    } catch (err) {
+      console.error('Error fetching dashboard data:', err)
+      setError('Failed to load dashboard data')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const getPieData = () => {
+    if (!stats) return []
+    return [
+      {
+        name: 'Seats Selected',
+        value: stats.seatsSelected,
+        color: '#10b981',
+      },
+      {
+        name: 'Email Sent (Pending Seat)',
+        value: Math.max(0, stats.emailSent - stats.seatsSelected),
+        color: '#3b82f6',
+      },
+      {
+        name: 'Added (Not Emailed)',
+        value: stats.pendingEmail,
+        color: '#f59e0b',
+      },
+    ].filter(item => item.value > 0)
+  }
 
   if (loading) {
     return (
@@ -46,87 +156,324 @@ export default function AdminDashboard() {
   }
 
   return (
-    <div className="min-h-screen bg-background py-12 px-4">
-      <div className="max-w-7xl mx-auto">
-        {/* Header */}
-        <div className="mb-12">
+    <div className="min-h-screen bg-background">
+      <AdminNav />
+      <div className="py-12 px-4">
+        <div className="max-w-7xl mx-auto">
+          {/* Header */}
+          <div className="mb-12">
           <div className="flex justify-between items-center mb-6">
             <div>
               <h1 className="text-4xl font-bold text-foreground mb-2">
                 Admin Dashboard
               </h1>
-              <p className="text-muted-foreground">Manage invitations and guests</p>
+              <p className="text-muted-foreground">May 8, 2026 @ 6pm • 350 Guests, 35 Tables</p>
             </div>
-            <Link
-              href="/logout"
-            className="px-4 py-2 rounded-lg bg-destructive hover:bg-destructive/80 text-destructive-foreground font-medium transition-colors"
-            >
-              Logout
-            </Link>
           </div>
         </div>
 
-        {/* Navigation */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-          <Link
-            href="/admin/dashboard"
-            className="block p-6 rounded-lg bg-card shadow-md hover:shadow-lg transition"
-          >
-            <h3 className="font-bold text-foreground mb-2">
-              Dashboard
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              View table occupancy
-            </p>
-          </Link>
+        {error && (
+          <div className="mb-6 p-4 bg-destructive/10 border border-destructive rounded-lg">
+            <p className="text-destructive">{error}</p>
+          </div>
+        )}
 
-          <Link
-            href="/admin/invitations"
-            className="block p-6 rounded-lg bg-card shadow-md hover:shadow-lg transition"
-          >
-            <h3 className="font-bold text-foreground mb-2">
-              Invitations
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Upload CSV and send emails
-            </p>
-          </Link>
+        {/* Key Statistics */}
+        {stats && (
+          <>
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-6 mb-12">
+              {/* Total Invited */}
+              <div className="bg-card rounded-lg p-6 shadow-md border border-border">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-medium text-muted-foreground">Total Invited</h3>
+                  <Users className="w-5 h-5 text-muted-foreground" />
+                </div>
+                <p className="text-3xl font-bold text-foreground">{stats.totalInvited}</p>
+                <p className="text-xs text-muted-foreground mt-2">of 350 guests</p>
+              </div>
 
-          <Link
-            href="/admin/guests"
-            className="block p-6 rounded-lg bg-card shadow-md hover:shadow-lg transition"
-          >
-            <h3 className="font-bold text-foreground mb-2">
-              Guests
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              View all guest information
-            </p>
-          </Link>
+              {/* Email Sent */}
+              <div className="bg-card rounded-lg p-6 shadow-md border border-border">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-medium text-muted-foreground">Email Sent</h3>
+                  <Mail className="w-5 h-5 text-blue-500" />
+                </div>
+                <p className="text-3xl font-bold text-foreground">{stats.emailSent}</p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  {stats.emailSent > 0 ? `${Math.round((stats.emailSent / stats.totalInvited) * 100)}% of invited` : 'No emails sent yet'}
+                </p>
+              </div>
 
-          <Link
-            href="/admin/export"
-            className="block p-6 rounded-lg bg-card shadow-md hover:shadow-lg transition"
-          >
-            <h3 className="font-bold text-foreground mb-2">
-              Export
-            </h3>
-            <p className="text-sm text-muted-foreground">
-              Download guest data to CSV
-            </p>
-          </Link>
-        </div>
+              {/* Seats Selected */}
+              <div className="bg-card rounded-lg p-6 shadow-md border border-border">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-medium text-muted-foreground">Seats Selected</h3>
+                  <Check className="w-5 h-5 text-green-500" />
+                </div>
+                <p className="text-3xl font-bold text-foreground">{stats.seatsSelected}</p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  {stats.totalInvited > 0 ? `${Math.round((stats.seatsSelected / stats.totalInvited) * 100)}% response rate` : 'No responses yet'}
+                </p>
+              </div>
 
-        <div className="mt-12">
-          <button
-            onClick={async () => {
-              await supabase.auth.signOut()
-              window.location.href = '/login'
-            }}
-            className="px-6 py-2 rounded bg-destructive hover:bg-destructive/80 text-destructive-foreground font-medium"
-          >
-            Sign Out
-          </button>
+              {/* Pending Email */}
+              <div className="bg-card rounded-lg p-6 shadow-md border border-border">
+                <div className="flex items-center justify-between mb-2">
+                  <h3 className="text-sm font-medium text-muted-foreground">Pending Email</h3>
+                  <Clock className="w-5 h-5 text-amber-500" />
+                </div>
+                <p className="text-3xl font-bold text-foreground">{stats.pendingEmail}</p>
+                <p className="text-xs text-muted-foreground mt-2">
+                  {stats.pendingEmail > 0 ? 'Ready to send' : 'All invitations sent'}
+                </p>
+              </div>
+            </div>
+
+            {/* Charts Section */}
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-12 mb-12">
+              {/* Pie Chart */}
+              <div className="bg-card rounded-lg p-6 shadow-md border border-border">
+                <h2 className="text-xl font-bold text-foreground mb-6">Guest Status Overview</h2>
+                <div className="flex items-center justify-center" style={{ height: '350px' }}>
+                  <ResponsiveContainer width="100%" height="100%">
+                    <PieChart>
+                      <Pie
+                        data={getPieData()}
+                        cx="50%"
+                        cy="50%"
+                        innerRadius={60}
+                        outerRadius={100}
+                        paddingAngle={5}
+                        dataKey="value"
+                        label
+                      >
+                        {getPieData().map((entry, index) => (
+                          <Cell key={`cell-${index}`} fill={entry.color} />
+                        ))}
+                      </Pie>
+                      <Tooltip 
+                        formatter={(value: number) => value}
+                        contentStyle={{
+                          backgroundColor: 'var(--background)',
+                          border: '1px solid var(--border)',
+                          borderRadius: '8px',
+                          color: 'var(--foreground)',
+                        }}
+                      />
+                      <Legend 
+                        verticalAlign="bottom"
+                        height={36}
+                        wrapperStyle={{
+                          paddingTop: '20px',
+                        }}
+                      />
+                    </PieChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Status Legend */}
+              <div className="bg-card rounded-lg p-6 shadow-md border border-border">
+                <h2 className="text-xl font-bold text-foreground mb-6">Status Breakdown</h2>
+                <div className="space-y-4">
+                  <div className="flex items-center gap-4 p-4 bg-bg rounded-lg border border-border">
+                    <div className="w-4 h-4 rounded-full bg-green-500"></div>
+                    <div className="flex-1">
+                      <p className="font-medium text-foreground">Seats Selected</p>
+                      <p className="text-sm text-muted-foreground">Guests who have chosen their seat</p>
+                    </div>
+                    <p className="text-2xl font-bold text-green-500">{stats.seatsSelected}</p>
+                  </div>
+                  
+                  <div className="flex items-center gap-4 p-4 bg-bg rounded-lg border border-border">
+                    <div className="w-4 h-4 rounded-full bg-blue-500"></div>
+                    <div className="flex-1">
+                      <p className="font-medium text-foreground">Email Sent (Pending Seat)</p>
+                      <p className="text-sm text-muted-foreground">Invitation sent but haven't selected seat</p>
+                    </div>
+                    <p className="text-2xl font-bold text-blue-500">
+                      {Math.max(0, stats.emailSent - stats.seatsSelected)}
+                    </p>
+                  </div>
+                  
+                  <div className="flex items-center gap-4 p-4 bg-bg rounded-lg border border-border">
+                    <div className="w-4 h-4 rounded-full bg-amber-500"></div>
+                    <div className="flex-1">
+                      <p className="font-medium text-foreground">Added (Not Emailed)</p>
+                      <p className="text-sm text-muted-foreground">In the system but invitation not sent yet</p>
+                    </div>
+                    <p className="text-2xl font-bold text-amber-500">{stats.pendingEmail}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Actions */}
+            <div className="bg-card rounded-lg p-6 shadow-md border border-border mb-12">
+              <h2 className="text-xl font-bold text-foreground mb-6">Actions</h2>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                <Link
+                  href="/invitations"
+                  className="block p-4 rounded-lg bg-primary/10 hover:bg-primary/20 border border-primary/50 transition"
+                >
+                  <h3 className="font-semibold text-foreground mb-1">Manage Invitations</h3>
+                  <p className="text-xs text-muted-foreground">Upload CSV and send emails</p>
+                </Link>
+
+                <Link
+                  href="/guests"
+                  className="block p-4 rounded-lg bg-primary/10 hover:bg-primary/20 border border-primary/50 transition"
+                >
+                  <h3 className="font-semibold text-foreground mb-1">View All Guests</h3>
+                  <p className="text-xs text-muted-foreground">See guest info and preferences</p>
+                </Link>
+
+                <Link
+                  href="/export"
+                  className="block p-4 rounded-lg bg-primary/10 hover:bg-primary/20 border border-primary/50 transition"
+                >
+                  <h3 className="font-semibold text-foreground mb-1">Export Data</h3>
+                  <p className="text-xs text-muted-foreground">Download CSV for catering</p>
+                </Link>
+
+                <button
+                  onClick={async () => {
+                    const confirmed = window.confirm(
+                      'Are you sure? This will lock all guests from making changes.'
+                    )
+                    if (confirmed) {
+                      try {
+                        const { error } = await supabase
+                          .from('guests')
+                          .update({ is_locked: true })
+                          .gte('created_at', '1900-01-01')
+                        
+                        if (error) throw error
+                        alert('All guests locked in successfully!')
+                        await fetchDashboardData()
+                      } catch (err) {
+                        alert('Failed to lock guests: ' + (err instanceof Error ? err.message : 'Unknown error'))
+                      }
+                    }
+                  }}
+                  className="block p-4 rounded-lg bg-destructive/10 hover:bg-destructive/20 border border-destructive/50 transition text-left"
+                >
+                  <h3 className="font-semibold text-destructive mb-1">Lock In Selections</h3>
+                  <p className="text-xs text-muted-foreground">Freeze all guest choices</p>
+                </button>
+
+                <button
+                  onClick={async () => {
+                    const confirmStep1 = window.confirm(
+                      'This will DELETE all guest records (invitations remain). Are you absolutely sure?'
+                    )
+                    if (!confirmStep1) return
+
+                    const confirmStep2 = window.confirm(
+                      'This is irreversible. Type "DELETE ALL" in the next prompt to confirm.'
+                    )
+                    if (!confirmStep2) return
+
+                    const userInput = window.prompt('Type "DELETE ALL" to confirm:')
+                    if (userInput !== 'DELETE ALL') {
+                      alert('Cancelled.')
+                      return
+                    }
+
+                    try {
+                      // Delete all guests
+                      const { error } = await supabase
+                        .from('guests')
+                        .delete()
+                        .gte('created_at', '1900-01-01')
+                      
+                      if (error) throw error
+                      alert('All guests deleted successfully!')
+                      await fetchDashboardData()
+                    } catch (err) {
+                      alert('Failed to delete guests: ' + (err instanceof Error ? err.message : 'Unknown error'))
+                    }
+                  }}
+                  className="block p-4 rounded-lg bg-red-900/20 hover:bg-red-900/30 border border-red-600/50 transition text-left"
+                >
+                  <h3 className="font-semibold text-red-600 mb-1">Delete All Guests</h3>
+                  <p className="text-xs text-muted-foreground">Remove all guest records permanently</p>
+                </button>
+
+                <button
+                  onClick={async () => {
+                    const confirmStep1 = window.confirm(
+                      'This will DELETE all invitations. Are you absolutely sure?'
+                    )
+                    if (!confirmStep1) return
+
+                    const confirmStep2 = window.confirm(
+                      'This is irreversible. Type "DELETE ALL" in the next prompt to confirm.'
+                    )
+                    if (!confirmStep2) return
+
+                    const userInput = window.prompt('Type "DELETE ALL" to confirm:')
+                    if (userInput !== 'DELETE ALL') {
+                      alert('Cancelled.')
+                      return
+                    }
+
+                    try {
+                      // Delete all invitations
+                      const { error } = await supabase
+                        .from('invitations')
+                        .delete()
+                        .gte('created_at', '1900-01-01')
+                      
+                      if (error) {
+                        console.error('Delete error:', error)
+                        throw error
+                      }
+                      alert('All invitations deleted successfully!')
+                      await fetchDashboardData()
+                    } catch (err) {
+                      console.error('Error deleting invitations:', err)
+                      const errorMsg = err instanceof Error ? err.message : (typeof err === 'object' && err !== null && 'message' in err ? (err as any).message : String(err))
+                      alert('Failed to delete invitations: ' + errorMsg)
+                    }
+                  }}
+                  className="block p-4 rounded-lg bg-red-900/20 hover:bg-red-900/30 border border-red-600/50 transition text-left"
+                >
+                  <h3 className="font-semibold text-red-600 mb-1">Delete All Invitations</h3>
+                  <p className="text-xs text-muted-foreground">Remove all invitation records permanently</p>
+                </button>
+              </div>
+            </div>
+
+            {/* Table Occupancy */}
+            <div className="bg-card rounded-lg p-6 shadow-md border border-border">
+              <h2 className="text-xl font-bold text-foreground mb-6">Table Occupancy</h2>
+              <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                {stats.tableOccupancy.map((table) => (
+                  <div
+                    key={table.tableNumber}
+                    className="p-3 rounded-lg bg-bg border border-border text-center"
+                  >
+                    <p className="font-bold text-foreground text-lg">
+                      Table {table.tableNumber}
+                    </p>
+                    <p className="text-sm text-muted-foreground">
+                      {table.occupied}/{table.total}
+                    </p>
+                    <div className="mt-2 w-full bg-muted rounded-full h-1.5">
+                      <div
+                        className="bg-green-500 h-1.5 rounded-full"
+                        style={{
+                          width: `${(table.occupied / table.total) * 100}%`,
+                        }}
+                      ></div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </>
+        )}
         </div>
       </div>
     </div>

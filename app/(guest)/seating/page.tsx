@@ -715,22 +715,22 @@ export default function SeatingPage() {
               <h2 className="text-2xl font-bold text-foreground mb-6">
                 Select a Table
               </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 justify-items-center">
               {tables.map((table) => (
                 <button
                   key={table.id}
                   onClick={() => setSelectedTable(table.id)}
-                  className={`p-4 rounded-lg border-2 transition-all ${
+                  className={`h-40 w-40 rounded-full border-2 transition-all flex flex-col items-center justify-center ${
                     table.available_seats > 0
                       ? 'border-secondary bg-card hover:bg-muted cursor-pointer'
                       : 'border-border bg-muted cursor-not-allowed opacity-50'
                   }`}
                   disabled={table.available_seats === 0}
                 >
-                  <div className="text-xl font-bold text-foreground">
+                  <div className="text-3xl font-bold text-foreground">
                     Table {table.table_number}
                   </div>
-                  <div className="text-sm text-muted-foreground">
+                  <div className="text-sm text-muted-foreground mt-2">
                     {table.occupied_seats}/{table.max_seats}
                   </div>
                   <div className="text-xs text-muted-foreground/70 mt-1">
@@ -744,7 +744,7 @@ export default function SeatingPage() {
         ) : (
           // Seat Selection
           <div>
-            <div className="mb-6 flex items-center gap-4">
+            <div className="mb-8 flex items-center gap-4">
               <button
                 onClick={async () => {
                   setSelectedTable(null)
@@ -762,154 +762,190 @@ export default function SeatingPage() {
               >
                 ← Back to Tables
               </button>
-              <h2 className="text-2xl font-bold text-foreground">
+              <h2 className="text-4xl font-bold text-foreground">
                 Table {tables.find((t) => t.id === selectedTable)?.table_number}
-                {' '}- Select Your Seat
+                <span className="text-muted-foreground"> — Select Your Seat</span>
               </h2>
             </div>
 
-            <div className="grid grid-cols-5 gap-3 mb-6">
-              {seats.map((seat) => (
-                <button
-                  key={seat.id}
-                  onClick={() => handleSelectSeat(seat.id)}
-                  disabled={seat.guest_id !== null}
-                  className={`p-4 rounded-lg border-2 transition-all font-medium ${
-                    seat.guest_id
-                      ? 'border-destructive bg-destructive/10 cursor-not-allowed'
-                      : selectedSeatId === seat.id
-                      ? 'border-accent bg-accent/20'
-                      : 'border-secondary bg-card hover:bg-muted cursor-pointer'
-                  }`}
-                >
-                  <div className="text-lg font-bold">
-                    {seat.seat_number}
-                  </div>
-                  {seat.guest_id ? (
-                    <div className="text-xs text-foreground/60 mt-1 font-semibold truncate">
-                      {seat.guests?.place_card_name && seat.guests.place_card_name.trim() !== ''
-                        ? seat.guests.place_card_name
-                        : 'Reserved'}
-                    </div>
-                  ) : selectedSeatId === seat.id ? (
-                    <div className="text-xs text-accent mt-1">
-                      Selected
-                    </div>
-                  ) : (
-                    <div className="text-xs text-muted-foreground mt-1">
-                      Available
-                    </div>
-                  )}
-                </button>
-              ))}
-            </div>
-
-            {/* Form */}
-            {formVisible && selectedSeatId && (
-              <div className="bg-white rounded-lg shadow-lg p-6 max-w-md">
-                <h3 className="text-xl font-bold text-gray-900 mb-4">
-                  Your Details
-                </h3>
-
-                <div className="space-y-4">
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-1">
-                      Name for Place Card *
-                    </label>
-                    <input
-                      type="text"
-                      value={formData.place_card_name}
-                      onChange={(e) =>
-                        handleFormChange('place_card_name', e.target.value)
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900"
-                      placeholder="e.g., John Smith"
-                    />
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-3">
-                      Dietary Requirements
-                    </label>
-                    <div className="space-y-2">
-                      {dietaryOptions.map((option) => (
-                        <label key={option} className="flex items-center">
-                          <input
-                            type="checkbox"
-                            checked={formData.dietary_requirements.includes(option)}
-                            onChange={() => toggleDietaryRequirement(option)}
-                            className="w-4 h-4 text-primary rounded focus:ring-primary"
-                          />
-                          <span className="ml-2 text-sm text-gray-900">{option}</span>
-                        </label>
-                      ))}
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+              {/* Left Column: Circular Table */}
+              <div className="lg:col-span-2 flex justify-center">
+                <div className="relative mx-auto" style={{ width: '500px', height: '500px', maxWidth: '90vw', aspectRatio: '1' }}>
+                  <div className="absolute inset-0 border-4 border-dashed border-secondary/30 rounded-full flex items-center justify-center">
+                    <div className="text-center">
+                      <p className="text-2xl font-bold text-muted-foreground">Table {tables.find((t) => t.id === selectedTable)?.table_number}</p>
                     </div>
                   </div>
-
-                  <div>
-                    <label className="flex items-center">
-                      <input
-                        type="checkbox"
-                        checked={formData.dietary_other !== ''}
-                        onChange={() => {
-                          if (formData.dietary_other !== '') {
-                            setFormData((prev) => ({ ...prev, dietary_other: '' }))
-                          }
-                        }}
-                        className="w-4 h-4 text-primary rounded focus:ring-primary"
-                      />
-                      <span className="ml-2 text-sm text-gray-900">Other dietary requirement</span>
-                    </label>
-                    {formData.dietary_other !== '' && (
-                      <input
-                        type="text"
-                        value={formData.dietary_other}
-                        onChange={(e) =>
-                          handleFormChange('dietary_other', e.target.value)
-                        }
-                        className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900"
-                        placeholder="e.g., Nut allergy"
-                      />
-                    )}
-                  </div>
-
-                  <div>
-                    <label className="block text-sm font-medium text-gray-900 mb-1">
-                      Alcohol Preference *
-                    </label>
-                    <select
-                      value={formData.alcohol_preference}
-                      onChange={(e) =>
-                        handleFormChange('alcohol_preference', e.target.value)
-                      }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900"
-                    >
-                      <option value="alcoholic">Alcoholic drinks</option>
-                      <option value="non-alcoholic">Non-alcoholic drinks</option>
-                    </select>
-                  </div>
-                </div>
-
-                <div className="mt-6 flex gap-2">
-                  <button
-                    onClick={() => {
-                      setFormVisible(false)
-                      setSelectedSeatId(null)
-                    }}
-                    className="flex-1 px-4 py-2 rounded bg-gray-300 hover:bg-gray-400 text-gray-900 font-medium"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    onClick={handleAssignSeat}
-                    disabled={!formData.place_card_name}
-                    className="flex-1 px-4 py-2 rounded bg-primary hover:bg-primary/80 text-primary-foreground font-medium disabled:opacity-50"
-                  >
-                    Confirm Seat
-                  </button>
+                  {seats.map((seat, index) => {
+                    const angle = (index * 360) / seats.length;
+                    const radius = 180;
+                    const x = Math.cos((angle - 90) * (Math.PI / 180)) * radius;
+                    const y = Math.sin((angle - 90) * (Math.PI / 180)) * radius;
+                    
+                    return (
+                      <div key={seat.id}>
+                        <button
+                          onClick={() => handleSelectSeat(seat.id)}
+                          disabled={seat.guest_id !== null}
+                          className={`absolute w-16 h-16 rounded-full border-2 transition-all font-medium flex items-center justify-center flex-col ${
+                            seat.guest_id
+                              ? 'border-destructive bg-destructive/10 cursor-not-allowed'
+                              : selectedSeatId === seat.id
+                              ? 'border-accent bg-accent/20'
+                              : 'border-secondary bg-card hover:bg-muted cursor-pointer'
+                          }`}
+                          style={{
+                            left: '50%',
+                            top: '50%',
+                            transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y}px))`,
+                          }}
+                        >
+                          <div className="text-lg font-bold">
+                            {seat.seat_number}
+                          </div>
+                        </button>
+                        <div
+                          className="absolute text-center"
+                          style={{
+                            left: '50%',
+                            top: '50%',
+                            width: '100px',
+                            transform: `translate(calc(-50% + ${x}px), calc(-50% + ${y + 50}px))`,
+                            fontSize: 'clamp(9px, 2.5vw, 12px)',
+                            lineHeight: '1.2',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                        >
+                          {selectedSeatId === seat.id ? (
+                            <div className="text-accent font-semibold">Selected</div>
+                          ) : seat.guest_id ? (
+                            <div className="text-foreground/60 font-semibold">{seat.guests?.place_card_name || 'Reserved'}</div>
+                          ) : (
+                            <div className="text-muted-foreground">Available</div>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
                 </div>
               </div>
-            )}
+
+              {/* Right Column: Form */}
+              <div className="lg:col-span-1">
+                {formVisible && selectedSeatId ? (
+                  <div className="bg-white rounded-lg shadow-lg p-6 sticky top-4">
+                    <h3 className="text-xl font-bold text-gray-900 mb-4">
+                      Your Details
+                    </h3>
+
+                    <div className="space-y-4">
+                      <div>
+                        <label className="block text-sm font-medium text-gray-900 mb-1">
+                          Name for Place Card *
+                        </label>
+                        <input
+                          type="text"
+                          value={formData.place_card_name}
+                          onChange={(e) =>
+                            handleFormChange('place_card_name', e.target.value)
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900"
+                          placeholder="e.g., John Smith"
+                        />
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-900 mb-3">
+                          Dietary Requirements
+                        </label>
+                        <div className="space-y-2">
+                          {dietaryOptions.map((option) => (
+                            <label key={option} className="flex items-center">
+                              <input
+                                type="checkbox"
+                                checked={formData.dietary_requirements.includes(option)}
+                                onChange={() => toggleDietaryRequirement(option)}
+                                className="w-4 h-4 text-primary rounded focus:ring-primary"
+                              />
+                              <span className="ml-2 text-sm text-gray-900">{option}</span>
+                            </label>
+                          ))}
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="flex items-center">
+                          <input
+                            type="checkbox"
+                            checked={formData.dietary_other !== ''}
+                            onChange={() => {
+                              if (formData.dietary_other !== '') {
+                                setFormData((prev) => ({ ...prev, dietary_other: '' }))
+                              }
+                            }}
+                            className="w-4 h-4 text-primary rounded focus:ring-primary"
+                          />
+                          <span className="ml-2 text-sm text-gray-900">Other dietary requirement</span>
+                        </label>
+                        {formData.dietary_other !== '' && (
+                          <input
+                            type="text"
+                            value={formData.dietary_other}
+                            onChange={(e) =>
+                              handleFormChange('dietary_other', e.target.value)
+                            }
+                            className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900"
+                            placeholder="e.g., Nut allergy"
+                          />
+                        )}
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-gray-900 mb-1">
+                          Alcohol Preference *
+                        </label>
+                        <select
+                          value={formData.alcohol_preference}
+                          onChange={(e) =>
+                            handleFormChange('alcohol_preference', e.target.value)
+                          }
+                          className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900"
+                        >
+                          <option value="alcoholic">Alcoholic drinks</option>
+                          <option value="non-alcoholic">Non-alcoholic drinks</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="mt-6 flex gap-2">
+                      <button
+                        onClick={() => {
+                          setFormVisible(false)
+                          setSelectedSeatId(null)
+                        }}
+                        className="flex-1 px-4 py-2 rounded bg-gray-300 hover:bg-gray-400 text-gray-900 font-medium"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        onClick={handleAssignSeat}
+                        disabled={!formData.place_card_name}
+                        className="flex-1 px-4 py-2 rounded bg-primary hover:bg-primary/80 text-primary-foreground font-medium disabled:opacity-50"
+                      >
+                        Confirm Seat
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="bg-muted rounded-lg p-6 text-center text-muted-foreground sticky top-4">
+                    <p>Select a seat to fill in your details</p>
+                  </div>
+                )}
+              </div>
+            </div>
           </div>
         )}
 
@@ -936,7 +972,7 @@ export default function SeatingPage() {
                             : 'border-gray-200 bg-gray-50'
                         }`}
                       >
-                        <div className="flex items-start justify-between">
+                        <div className="flex items-center justify-between">
                           <div>
                             <p className="font-semibold text-gray-900">
                               {guest.guest?.place_card_name || 'Guest'}
@@ -944,24 +980,9 @@ export default function SeatingPage() {
                                 <span className="ml-2 text-xs font-bold text-secondary">(You)</span>
                               )}
                             </p>
-                            <p className="text-sm text-gray-600 mt-1">
-                              Seat {guest.seat_number}
-                            </p>
-                            {guest.guest?.dietary_requirement && (
-                              <p className="text-xs text-gray-600 mt-2">
-                                🍽️ {guest.guest.dietary_requirement}
-                              </p>
-                            )}
-                            {guest.guest?.dietary_other && (
-                              <p className="text-xs text-gray-600">
-                                {guest.guest.dietary_other}
-                              </p>
-                            )}
                           </div>
                           <div className="text-right">
-                            <div className="text-2xl font-bold text-secondary">
-                              {guest.seat_number}
-                            </div>
+                            <p className="text-sm text-gray-600">Seat {guest.seat_number}</p>
                           </div>
                         </div>
                       </div>
