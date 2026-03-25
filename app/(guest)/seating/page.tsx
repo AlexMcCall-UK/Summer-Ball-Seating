@@ -95,8 +95,6 @@ export default function SeatingPage() {
       } catch (err) {
         setError('Failed to load tables')
         console.error(err)
-      } finally {
-        setLoading(false)
       }
     }
 
@@ -157,6 +155,8 @@ export default function SeatingPage() {
         }
       } catch (err) {
         console.error('Failed to load guest data:', err)
+      } finally {
+        setLoading(false)
       }
     }
 
@@ -351,6 +351,9 @@ export default function SeatingPage() {
               }
               console.log('Setting seatInfo to:', seatInfo)
               setSeatInfo(seatInfo)
+              // NOW clear the selected table after confirming seat info is set
+              setSelectedTable(null)
+              setSeats([])
             } else {
               console.warn('Seat info data missing required fields:', seatInfoData)
             }
@@ -364,13 +367,10 @@ export default function SeatingPage() {
         console.error('Guest response not ok:', await guestResponse.text())
       }
 
-      // NOW redirect back to table selection with fresh data already in state
-      setSelectedTable(null)
-
       // Hide success message after 2 seconds
       setTimeout(() => {
         setSuccess(false)
-      }, 2000)
+      }, 5000)
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to assign seat'
@@ -437,10 +437,7 @@ export default function SeatingPage() {
 
       setTimeout(() => {
         setSuccess(false)
-        // Now clear the table selection to show updated table list
-        setSelectedTable(null)
-        setSeats([])
-      }, 1500)
+      }, 5000)
     } catch (err) {
       setError(
         err instanceof Error ? err.message : 'Failed to remove seat'
@@ -684,7 +681,7 @@ export default function SeatingPage() {
                         if (response.ok) {
                           setEditingSeatedInfo(false)
                           setSuccess(true)
-                          setTimeout(() => setSuccess(false), 2000)
+                          setTimeout(() => setSuccess(false), 5000)
                         }
                       } catch (err) {
                         setError('Failed to save changes')

@@ -106,7 +106,7 @@ export async function POST(request: NextRequest) {
     } = await request.json()
 
     // Validate required fields
-    if (!name || !place_card_name || !dietary_requirement || !alcohol_preference) {
+    if (!name || !place_card_name || !alcohol_preference) {
       return NextResponse.json(
         { error: 'Missing required fields' },
         { status: 400 }
@@ -129,7 +129,7 @@ export async function POST(request: NextRequest) {
         .update({
           name,
           place_card_name,
-          dietary_requirement,
+          dietary_requirement: dietary_requirement || 'None',
           dietary_other: dietary_other || null,
           alcohol_preference,
           updated_at: new Date().toISOString(),
@@ -145,7 +145,7 @@ export async function POST(request: NextRequest) {
           user_id: userData.user.id,
           name,
           place_card_name,
-          dietary_requirement,
+          dietary_requirement: dietary_requirement || 'None',
           dietary_other: dietary_other || null,
           alcohol_preference,
         })
