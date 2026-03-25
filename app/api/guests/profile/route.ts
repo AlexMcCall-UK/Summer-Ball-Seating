@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
+import { checkRateLimit, getRemainingRequests, getResetTime } from '@/lib/rateLimit'
 
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL!
 const supabaseKey = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY!
@@ -30,6 +31,23 @@ export async function GET(request: NextRequest) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
+      )
+    }
+
+    // Light rate limit for GET requests
+    if (!checkRateLimit(userData.user.id)) {
+      const resetTime = getResetTime(userData.user.id)
+      return NextResponse.json(
+        { 
+          error: 'Too many requests. Please try again later.',
+          retryAfter: resetTime,
+        },
+        { 
+          status: 429,
+          headers: {
+            'Retry-After': resetTime.toString(),
+          },
+        }
       )
     }
 
@@ -94,6 +112,23 @@ export async function POST(request: NextRequest) {
       return NextResponse.json(
         { error: 'Unauthorized' },
         { status: 401 }
+      )
+    }
+
+    // Check rate limit for profile updates
+    if (!checkRateLimit(userData.user.id)) {
+      const resetTime = getResetTime(userData.user.id)
+      return NextResponse.json(
+        { 
+          error: 'Too many requests. Please try again later.',
+          retryAfter: resetTime,
+        },
+        { 
+          status: 429,
+          headers: {
+            'Retry-After': resetTime.toString(),
+          },
+        }
       )
     }
 

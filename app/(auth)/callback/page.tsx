@@ -42,12 +42,12 @@ export default function AuthCallbackPage() {
   }, [router])
 
   return (
-    <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-50 to-blue-50">
+    <div className="min-h-screen flex items-center justify-center bg-background">
       <div className="text-center">
-        <h1 className="text-3xl font-bold text-gray-900 mb-4">
+        <h1 className="text-3xl font-bold text-foreground mb-4">
           Signing you in...
         </h1>
-        <p className="text-gray-600">
+        <p className="text-muted-foreground">
           Please wait while we authenticate you.
         </p>
       </div>

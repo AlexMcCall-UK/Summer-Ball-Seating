@@ -12,8 +12,8 @@ export default function RootLayout({
   children: React.ReactNode
 }) {
   return (
-    <html lang="en">
-      <body className="bg-white text-gray-900">
+    <html lang="en" suppressHydrationWarning>
+      <body className="bg-background text-foreground font-body">
         {children}
       </body>
     </html>

@@ -1,51 +1,98 @@
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Barlow:wght@400;700&display=swap');
+
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 @layer base {
   :root {
-    --background: 0 0% 100%;
-    --foreground: 0 0% 3.6%;
-    --card: 0 0% 100%;
-    --card-foreground: 0 0% 3.6%;
-    --popover: 0 0% 100%;
-    --popover-foreground: 0 0% 3.6%;
-    --muted: 0 0% 96.1%;
-    --muted-foreground: 0 0% 45.1%;
-    --accent: 0 0% 9.0%;
-    --accent-foreground: 0 0% 98%;
-    --destructive: 0 84.2% 60.2%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 89.8%;
-    --input: 0 0% 89.8%;
-    --primary: 0 0% 9.0%;
-    --primary-foreground: 0 0% 98%;
-    --secondary: 0 0% 96.1%;
-    --secondary-foreground: 0 0% 9.0%;
-    --ring: 0 0% 3.6%;
+    /* Brand Colors */
+    --primary: 238 100% 15%;           /* #00074d - Dark Blue */
+    --primary-foreground: 0 0% 100%;   /* White */
+    --secondary: 199 48% 52%;          /* #2487a3 - Medium Blue */
+    --secondary-foreground: 0 0% 100%; /* White */
+    --accent: 199 48% 52%;             /* Medium Blue for accent */
+    --accent-foreground: 0 0% 100%;    /* White */
+    
+    /* Backgrounds & Text */
+    --background: 238 100% 15%;        /* Dark Blue */
+    --foreground: 0 0% 100%;           /* White */
+    --card: 238 100% 20%;              /* Slightly Lighter Dark Blue */
+    --card-foreground: 0 0% 100%;      /* White */
+    --popover: 238 100% 20%;           /* Slightly Lighter Dark Blue */
+    --popover-foreground: 0 0% 100%;   /* White */
+    
+    /* Neutral Colors */
+    --muted: 238 100% 25%;             /* Medium Dark Blue */
+    --muted-foreground: 0 0% 85%;      /* Light Gray */
+    --destructive: 0 84.2% 60.2%;      /* Red */
+    --destructive-foreground: 0 0% 98%;/* Off White */
+    --border: 238 100% 25%;            /* Medium Dark Blue Border */
+    --input: 238 100% 25%;             /* Medium Dark Blue Input */
+    --ring: 199 48% 52%;               /* Medium Blue Ring */
     --radius: 0.5rem;
+    
+    /* Font Families */
+    --font-heading: 'JetBrains Mono', monospace;
+    --font-subheading: 'Barlow', sans-serif;
+    --font-body: 'Barlow', sans-serif;
   }
 
   .dark {
-    --background: 0 0% 3.6%;
-    --foreground: 0 0% 98%;
-    --card: 0 0% 3.6%;
-    --card-foreground: 0 0% 98%;
-    --popover: 0 0% 3.6%;
-    --popover-foreground: 0 0% 98%;
-    --muted: 0 0% 14.9%;
-    --muted-foreground: 0 0% 63.9%;
-    --accent: 0 0% 98%;
-    --accent-foreground: 0 0% 9.0%;
-    --destructive: 0 62.8% 30.6%;
-    --destructive-foreground: 0 0% 98%;
-    --border: 0 0% 14.9%;
-    --input: 0 0% 14.9%;
-    --primary: 0 0% 98%;
-    --primary-foreground: 0 0% 9.0%;
-    --secondary: 0 0% 14.9%;
-    --secondary-foreground: 0 0% 98%;
-    --ring: 0 0% 83.3%;
+    --primary: 238 100% 25%;           /* Lighter Dark Blue for dark mode */
+    --primary-foreground: 0 0% 100%;   /* White */
+    --secondary: 199 48% 62%;          /* Lighter Medium Blue */
+    --secondary-foreground: 0 0% 100%;
+    --accent: 199 48% 62%;             /* Lighter Medium Blue */
+    --accent-foreground: 0 0% 100%;
+    
+    --background: 238 100% 8%;         /* Very Dark Blue */
+    --foreground: 0 0% 98%;            /* Off White */
+    --card: 238 100% 12%;              /* Dark Blue */
+    --card-foreground: 0 0% 98%;       /* Off White */
+    --popover: 238 100% 12%;           /* Dark Blue */
+    --popover-foreground: 0 0% 98%;    /* Off White */
+    
+    --muted: 238 20% 25%;              /* Medium Dark Blue */
+    --muted-foreground: 0 0% 85%;      /* Light Gray */
+    --destructive: 0 62.8% 30.6%;      /* Dark Red */
+    --destructive-foreground: 0 0% 98%;/* Off White */
+    --border: 238 100% 20%;            /* Dark Blue Border */
+    --input: 238 20% 25%;              /* Medium Dark Blue */
+    --ring: 199 48% 62%;               /* Light Medium Blue Ring */
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  
+  body {
+    @apply bg-background text-foreground font-body;
+    font-family: 'Barlow', sans-serif;
+  }
+  
+  h1, h2, h3, h4, h5, h6 {
+    @apply font-heading font-bold;
+    font-family: 'JetBrains Mono', monospace;
+  }
+  
+  h1 {
+    @apply text-3xl;
+  }
+  
+  h2 {
+    @apply text-2xl;
+  }
+  
+  h3 {
+    @apply text-xl;
+  }
+  
+  .subheading {
+    @apply font-subheading font-bold;
+    font-family: 'Barlow', sans-serif;
   }
 }
 

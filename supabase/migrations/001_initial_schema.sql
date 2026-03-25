@@ -60,6 +60,9 @@ FOREIGN KEY (guest_id)
 REFERENCES public.guests(id) 
 ON DELETE SET NULL;
 
+-- Create unique index to prevent double-assignment: no guest can be in multiple seats
+CREATE UNIQUE INDEX unique_guest_per_seat ON public.seats(guest_id) WHERE guest_id IS NOT NULL;
+
 -- ============================================================================
 -- 2. CREATE INDEXES
 -- ============================================================================

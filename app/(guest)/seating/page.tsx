@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
@@ -53,6 +53,7 @@ export default function SeatingPage() {
   const [showChangeSeatConfirm, setShowChangeSeatConfirm] = useState(false)
 
   const dietaryOptions = ['Vegetarian', 'Vegan', 'Gluten-free', 'Pescatarian']
+  const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
 
   // Check authentication on mount
   useEffect(() => {
@@ -103,8 +104,9 @@ export default function SeatingPage() {
 
     loadTables()
     
-    // Reload every 5 seconds to keep occupancy fresh
-    const interval = setInterval(loadTables, 5000)
+    // Reload every 30 seconds to keep occupancy fresh while reducing API calls
+    const interval = setInterval(loadTables, 30000)
+    pollIntervalRef.current = interval
     return () => clearInterval(interval)
   }, [authChecked, router])
 
@@ -191,6 +193,14 @@ export default function SeatingPage() {
     loadSeats()
   }, [selectedTable])
 
+  // Stop polling once seat is assigned
+  useEffect(() => {
+    if (seatInfo && pollIntervalRef.current) {
+      clearInterval(pollIntervalRef.current)
+      pollIntervalRef.current = null
+    }
+  }, [seatInfo])
+
   const handleSelectSeat = (seatId: string) => {
     setSelectedSeatId(seatId)
     setFormVisible(true)
@@ -220,25 +230,8 @@ export default function SeatingPage() {
       return
     }
     try {
-      // If tables aren't loaded yet, load them
-      let currentTables = tables
-      if (currentTables.length === 0) {
-        const { data: session } = await supabase.auth.getSession()
-        if (!session.session) return
-        
-        const tablesResponse = await fetch('/api/tables/list', {
-          headers: {
-            Authorization: `Bearer ${session.session.access_token}`,
-          },
-          cache: 'no-store',
-        })
-        const tablesData = await tablesResponse.json()
-        currentTables = tablesData.tables
-        setTables(currentTables)
-      }
-
-      // Find the table ID by table number
-      const currentTable = currentTables.find(t => t.table_number === seatInfo.tableNumber)
+      // Find the table ID by table number from cached tables
+      const currentTable = tables.find(t => t.table_number === seatInfo.tableNumber)
       if (!currentTable) {
         console.error(`Table with number ${seatInfo.tableNumber} not found in:`, currentTables.map(t => t.table_number))
         setError(`Table ${seatInfo.tableNumber} not found`)
@@ -321,11 +314,7 @@ export default function SeatingPage() {
       setFormVisible(false)
       setSelectedSeatId(null)
 
-      // Reload tables and guest data BEFORE redirecting
-      const tablesResponse = await fetch('/api/tables/list', { cache: 'no-store' })
-      const tablesData = await tablesResponse.json()
-      setTables(tablesData.tables)
-
+      // Reload guest data (tables are already polling)
       const guestResponse = await fetch('/api/guests/profile', {
         headers: {
           Authorization: `Bearer ${session.session.access_token}`,
@@ -455,9 +444,9 @@ export default function SeatingPage() {
 
   if (loading && tables.length === 0) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-gradient-to-br from-purple-50 to-blue-50">
+      <div className="min-h-screen flex items-center justify-center bg-background">
         <div className="text-center">
-          <h1 className="text-2xl font-bold text-gray-900 mb-4">
+          <h1 className="text-2xl font-bold text-foreground mb-4">
             Loading seating information...
           </h1>
         </div>
@@ -466,32 +455,30 @@ export default function SeatingPage() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-br from-purple-50 to-blue-50 py-12 px-4">
+    <div className="min-h-screen bg-background py-12 px-4">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-12">
-          <div className="flex justify-between items-center mb-6">
-            <div className="text-center flex-1">
-              <h1 className="text-4xl font-bold text-gray-900 mb-2">
-                Summer Ball Seating
-              </h1>
-              <p className="text-gray-600">
-                Select your seat for May 8th at 6pm
-              </p>
-            </div>
-            <Link
-              href="/logout"
-              className="px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 text-white font-medium transition-colors"
-            >
-              Logout
-            </Link>
+        <div className="mb-12 relative">
+          <div className="text-center mb-6">
+            <h1 className="text-4xl font-bold text-foreground mb-2">
+              Summer Ball Seating
+            </h1>
+            <p className="text-muted-foreground">
+              Select your seat for May 8th at 6pm
+            </p>
           </div>
+          <Link
+            href="/logout"
+            className="absolute top-0 right-0 px-4 py-2 rounded-lg bg-destructive hover:bg-destructive/80 text-destructive-foreground font-medium transition-colors"
+          >
+            Logout
+          </Link>
         </div>
 
         {/* Status Messages */}
         {error && (
-          <div className="mb-6 rounded-lg bg-red-50 border border-red-200 p-4">
-            <p className="text-red-700">{error}</p>
+          <div className="mb-6 rounded-lg bg-destructive/10 border border-destructive p-4">
+            <p className="text-destructive">{error}</p>
           </div>
         )}
 
@@ -508,18 +495,18 @@ export default function SeatingPage() {
           <div className="mb-6 flex justify-center">
             {!editingSeatedInfo ? (
               // View Mode
-              <div className="bg-gradient-to-br from-blue-600 to-purple-600 rounded-lg shadow-2xl p-8 text-white max-w-2xl w-full">
+              <div className="bg-gradient-to-r from-primary to-secondary rounded-lg shadow-2xl p-8 max-w-2xl w-full text-white border-4 border-white/80">
                 <div className="mb-6">
-                  <p className="text-sm uppercase tracking-wide opacity-90 mb-2 text-center">Your Seating Confirmation</p>
-                  <h2 className="text-4xl font-bold mb-4 text-center">{formData.place_card_name}</h2>
+                  <p className="text-sm uppercase tracking-wide text-white/80 mb-2 text-center">Your Seating Confirmation</p>
+                  <h2 className="text-4xl font-bold mb-4 text-white text-center">{formData.place_card_name}</h2>
                   <div className="flex items-center justify-center gap-6 mt-4">
                     <div className="bg-white bg-opacity-20 rounded-lg px-6 py-4 text-center">
-                      <p className="text-sm opacity-90">Table</p>
-                      <p className="text-4xl font-bold">{seatInfo.tableNumber}</p>
+                      <p className="text-sm text-white/80">Table</p>
+                      <p className="text-4xl font-bold text-white">{seatInfo.tableNumber}</p>
                     </div>
                     <div className="bg-white bg-opacity-20 rounded-lg px-6 py-4 text-center">
-                      <p className="text-sm opacity-90">Seat</p>
-                      <p className="text-4xl font-bold">{seatInfo.seatNumber}</p>
+                      <p className="text-sm text-white/80">Seat</p>
+                      <p className="text-4xl font-bold text-white">{seatInfo.seatNumber}</p>
                     </div>
                   </div>
                 </div>
@@ -527,19 +514,19 @@ export default function SeatingPage() {
                 <div className="bg-white bg-opacity-10 rounded-lg p-4 mb-6 space-y-3">
                   {formData.dietary_requirements.length > 0 && (
                     <div>
-                      <p className="text-sm opacity-80 mb-1">Dietary Requirements</p>
-                      <p className="font-medium">{formData.dietary_requirements.join(', ')}</p>
+                      <p className="text-sm text-white/80 mb-1">Dietary Requirements</p>
+                      <p className="font-medium text-white">{formData.dietary_requirements.join(', ')}</p>
                     </div>
                   )}
                   {formData.dietary_other && (
                     <div>
-                      <p className="text-sm opacity-80 mb-1">Special Requirements</p>
-                      <p className="font-medium">{formData.dietary_other}</p>
+                      <p className="text-sm text-white/80 mb-1">Special Requirements</p>
+                      <p className="font-medium text-white">{formData.dietary_other}</p>
                     </div>
                   )}
                   <div>
-                    <p className="text-sm opacity-80 mb-1">Drink Preference</p>
-                    <p className="font-medium capitalize">
+                    <p className="text-sm text-white/80 mb-1">Drink Preference</p>
+                    <p className="font-medium text-white capitalize">
                       {formData.alcohol_preference === 'alcoholic' ? 'Alcoholic drinks' : 'Non-alcoholic drinks'}
                     </p>
                   </div>
@@ -548,20 +535,20 @@ export default function SeatingPage() {
                 <div className="flex gap-3">
                   <button
                     onClick={() => setEditingSeatedInfo(true)}
-                    className="flex-1 px-4 py-3 rounded-lg bg-white text-blue-600 font-semibold hover:bg-blue-50 transition-colors"
+                    className="flex-1 px-4 py-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-900 font-semibold transition-colors"
                   >
                     Edit Details
                   </button>
                   <button
                     onClick={openTableModal}
-                    className="flex-1 px-4 py-3 rounded-lg bg-blue-500 hover:bg-blue-600 text-white font-semibold transition-colors"
+                    className="flex-1 px-4 py-3 rounded-lg bg-secondary hover:bg-secondary/80 text-white font-semibold transition-colors"
                   >
                     View My Table
                   </button>
                   <button
                     onClick={() => setShowChangeSeatConfirm(true)}
                     disabled={loading}
-                    className="flex-1 px-4 py-3 rounded-lg bg-red-500 hover:bg-red-600 disabled:bg-gray-400 text-white font-semibold transition-colors"
+                    className="flex-1 px-4 py-3 rounded-lg bg-destructive hover:bg-destructive/80 disabled:bg-gray-300 text-destructive-foreground font-semibold transition-colors"
                   >
                     {loading ? 'Changing...' : 'Change Seat'}
                   </button>
@@ -573,7 +560,7 @@ export default function SeatingPage() {
                       setSeats([])
                       router.push('/logout')
                     }}
-                    className="flex-1 px-4 py-3 rounded-lg bg-white bg-opacity-20 hover:bg-opacity-30 text-white font-semibold transition-colors"
+                    className="flex-1 px-4 py-3 rounded-lg bg-primary hover:bg-primary/80 text-primary-foreground font-semibold transition-colors"
                   >
                     Finished
                   </button>
@@ -586,7 +573,7 @@ export default function SeatingPage() {
 
                 <div className="space-y-4 mb-6">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-gray-900 mb-2">
                       Name for Place Card *
                     </label>
                     <input
@@ -595,13 +582,13 @@ export default function SeatingPage() {
                       onChange={(e) =>
                         handleFormChange('place_card_name', e.target.value)
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900"
                       placeholder="e.g., John Smith"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-3">
+                    <label className="block text-sm font-medium text-gray-900 mb-3">
                       Dietary Requirements
                     </label>
                     <div className="space-y-2">
@@ -611,9 +598,9 @@ export default function SeatingPage() {
                             type="checkbox"
                             checked={formData.dietary_requirements.includes(option)}
                             onChange={() => toggleDietaryRequirement(option)}
-                            className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                            className="w-4 h-4 text-primary rounded focus:ring-primary"
                           />
-                          <span className="ml-2 text-sm text-gray-700">{option}</span>
+                          <span className="ml-2 text-sm text-gray-900">{option}</span>
                         </label>
                       ))}
                     </div>
@@ -631,9 +618,9 @@ export default function SeatingPage() {
                             setFormData((prev) => ({ ...prev, dietary_other: '' }))
                           }
                         }}
-                        className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                        className="w-4 h-4 text-primary rounded focus:ring-primary"
                       />
-                      <span className="ml-2 text-sm text-gray-700">Other dietary requirement</span>
+                      <span className="ml-2 text-sm text-gray-900">Other dietary requirement</span>
                     </div>
                     <input
                       type="text"
@@ -641,13 +628,13 @@ export default function SeatingPage() {
                       onChange={(e) => {
                         handleFormChange('dietary_other', e.target.value)
                       }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900"
                       placeholder="e.g., Nut allergy"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-2">
+                    <label className="block text-sm font-medium text-gray-900 mb-2">
                       Drink Preference
                     </label>
                     <select
@@ -655,7 +642,7 @@ export default function SeatingPage() {
                       onChange={(e) =>
                         handleFormChange('alcohol_preference', e.target.value)
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900"
                     >
                       <option value="alcoholic">Alcoholic drinks</option>
                       <option value="non-alcoholic">Non-alcoholic drinks</option>
@@ -705,7 +692,7 @@ export default function SeatingPage() {
                       }
                     }}
                     disabled={!formData.place_card_name}
-                    className="flex-1 px-4 py-2 rounded bg-blue-600 hover:bg-blue-700 disabled:opacity-50 text-white font-medium"
+                    className="flex-1 px-4 py-2 rounded bg-primary hover:bg-primary/80 disabled:opacity-50 text-primary-foreground font-medium"
                   >
                     Save Changes
                   </button>
@@ -719,13 +706,13 @@ export default function SeatingPage() {
           // Table Selection
           guestData?.seat_id ? (
             <div className="text-center py-12">
-              <p className="text-gray-600 mb-6">
+              <p className="text-muted-foreground mb-6">
                 You have already selected your seat. Click "Change Seat" above to select a different one.
               </p>
             </div>
           ) : (
             <div>
-              <h2 className="text-2xl font-bold text-gray-900 mb-6">
+              <h2 className="text-2xl font-bold text-foreground mb-6">
                 Select a Table
               </h2>
             <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4">
@@ -735,18 +722,18 @@ export default function SeatingPage() {
                   onClick={() => setSelectedTable(table.id)}
                   className={`p-4 rounded-lg border-2 transition-all ${
                     table.available_seats > 0
-                      ? 'border-blue-400 bg-white hover:bg-blue-50 cursor-pointer'
-                      : 'border-gray-300 bg-gray-50 cursor-not-allowed opacity-50'
+                      ? 'border-secondary bg-card hover:bg-muted cursor-pointer'
+                      : 'border-border bg-muted cursor-not-allowed opacity-50'
                   }`}
                   disabled={table.available_seats === 0}
                 >
-                  <div className="text-xl font-bold text-gray-900">
+                  <div className="text-xl font-bold text-foreground">
                     Table {table.table_number}
                   </div>
-                  <div className="text-sm text-gray-600">
+                  <div className="text-sm text-muted-foreground">
                     {table.occupied_seats}/{table.max_seats}
                   </div>
-                  <div className="text-xs text-gray-500 mt-1">
+                  <div className="text-xs text-muted-foreground/70 mt-1">
                     {table.available_seats} available
                   </div>
                 </button>
@@ -771,11 +758,11 @@ export default function SeatingPage() {
                     console.error('Failed to reload tables:', err)
                   }
                 }}
-                className="px-4 py-2 rounded bg-gray-200 hover:bg-gray-300 text-gray-900 font-medium"
+                className="px-4 py-2 rounded bg-muted hover:bg-muted/80 text-foreground font-medium"
               >
                 ← Back to Tables
               </button>
-              <h2 className="text-2xl font-bold text-gray-900">
+              <h2 className="text-2xl font-bold text-foreground">
                 Table {tables.find((t) => t.id === selectedTable)?.table_number}
                 {' '}- Select Your Seat
               </h2>
@@ -789,27 +776,27 @@ export default function SeatingPage() {
                   disabled={seat.guest_id !== null}
                   className={`p-4 rounded-lg border-2 transition-all font-medium ${
                     seat.guest_id
-                      ? 'border-red-400 bg-red-50 cursor-not-allowed'
+                      ? 'border-destructive bg-destructive/10 cursor-not-allowed'
                       : selectedSeatId === seat.id
-                      ? 'border-green-500 bg-green-100'
-                      : 'border-blue-300 bg-white hover:bg-blue-50 cursor-pointer'
+                      ? 'border-accent bg-accent/20'
+                      : 'border-secondary bg-card hover:bg-muted cursor-pointer'
                   }`}
                 >
                   <div className="text-lg font-bold">
                     {seat.seat_number}
                   </div>
                   {seat.guest_id ? (
-                    <div className="text-xs text-gray-600 mt-1 font-semibold truncate">
+                    <div className="text-xs text-foreground/60 mt-1 font-semibold truncate">
                       {seat.guests?.place_card_name && seat.guests.place_card_name.trim() !== ''
                         ? seat.guests.place_card_name
                         : 'Reserved'}
                     </div>
                   ) : selectedSeatId === seat.id ? (
-                    <div className="text-xs text-green-700 mt-1">
+                    <div className="text-xs text-accent mt-1">
                       Selected
                     </div>
                   ) : (
-                    <div className="text-xs text-gray-500 mt-1">
+                    <div className="text-xs text-muted-foreground mt-1">
                       Available
                     </div>
                   )}
@@ -826,7 +813,7 @@ export default function SeatingPage() {
 
                 <div className="space-y-4">
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-gray-900 mb-1">
                       Name for Place Card *
                     </label>
                     <input
@@ -835,13 +822,13 @@ export default function SeatingPage() {
                       onChange={(e) =>
                         handleFormChange('place_card_name', e.target.value)
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900"
                       placeholder="e.g., John Smith"
                     />
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-3">
+                    <label className="block text-sm font-medium text-gray-900 mb-3">
                       Dietary Requirements
                     </label>
                     <div className="space-y-2">
@@ -851,9 +838,9 @@ export default function SeatingPage() {
                             type="checkbox"
                             checked={formData.dietary_requirements.includes(option)}
                             onChange={() => toggleDietaryRequirement(option)}
-                            className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                            className="w-4 h-4 text-primary rounded focus:ring-primary"
                           />
-                          <span className="ml-2 text-sm text-gray-700">{option}</span>
+                          <span className="ml-2 text-sm text-gray-900">{option}</span>
                         </label>
                       ))}
                     </div>
@@ -869,9 +856,9 @@ export default function SeatingPage() {
                             setFormData((prev) => ({ ...prev, dietary_other: '' }))
                           }
                         }}
-                        className="w-4 h-4 text-blue-600 rounded focus:ring-blue-500"
+                        className="w-4 h-4 text-primary rounded focus:ring-primary"
                       />
-                      <span className="ml-2 text-sm text-gray-700">Other dietary requirement</span>
+                      <span className="ml-2 text-sm text-gray-900">Other dietary requirement</span>
                     </label>
                     {formData.dietary_other !== '' && (
                       <input
@@ -880,14 +867,14 @@ export default function SeatingPage() {
                         onChange={(e) =>
                           handleFormChange('dietary_other', e.target.value)
                         }
-                        className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm"
+                        className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900"
                         placeholder="e.g., Nut allergy"
                       />
                     )}
                   </div>
 
                   <div>
-                    <label className="block text-sm font-medium text-gray-700 mb-1">
+                    <label className="block text-sm font-medium text-gray-900 mb-1">
                       Alcohol Preference *
                     </label>
                     <select
@@ -895,7 +882,7 @@ export default function SeatingPage() {
                       onChange={(e) =>
                         handleFormChange('alcohol_preference', e.target.value)
                       }
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-gray-900"
                     >
                       <option value="alcoholic">Alcoholic drinks</option>
                       <option value="non-alcoholic">Non-alcoholic drinks</option>
@@ -916,7 +903,7 @@ export default function SeatingPage() {
                   <button
                     onClick={handleAssignSeat}
                     disabled={!formData.place_card_name}
-                    className="flex-1 px-4 py-2 rounded bg-blue-600 hover:bg-blue-700 text-white font-medium disabled:opacity-50"
+                    className="flex-1 px-4 py-2 rounded bg-primary hover:bg-primary/80 text-primary-foreground font-medium disabled:opacity-50"
                   >
                     Confirm Seat
                   </button>
@@ -930,14 +917,14 @@ export default function SeatingPage() {
         {showTableModal && (
           <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
             <div className="bg-white rounded-lg shadow-2xl max-w-md w-full">
-              <div className="bg-gradient-to-r from-blue-600 to-purple-600 text-white p-6">
-                <h2 className="text-2xl font-bold">Table {seatInfo?.table_number}</h2>
-                <p className="text-blue-100 mt-1">{tableGuests.length} guests</p>
+              <div className="bg-primary text-primary-foreground p-6">
+                <h2 className="text-2xl font-bold">Table {seatInfo?.tableNumber}</h2>
+                <p className="text-primary-foreground/80 mt-1">{tableGuests.length} guests</p>
               </div>
 
               <div className="p-6 max-h-96 overflow-y-auto">
                 {tableGuests.length === 0 ? (
-                  <p className="text-gray-500 text-center py-8">No guests at this table yet</p>
+                  <p className="text-gray-600 text-center py-8">No guests at this table yet</p>
                 ) : (
                   <div className="space-y-3">
                     {tableGuests.map((guest) => (
@@ -945,7 +932,7 @@ export default function SeatingPage() {
                         key={guest.guest_id}
                         className={`p-4 rounded-lg border-2 ${
                           guest.guest?.id === guestData?.id
-                            ? 'border-blue-500 bg-blue-50'
+                            ? 'border-secondary bg-blue-50'
                             : 'border-gray-200 bg-gray-50'
                         }`}
                       >
@@ -954,25 +941,25 @@ export default function SeatingPage() {
                             <p className="font-semibold text-gray-900">
                               {guest.guest?.place_card_name || 'Guest'}
                               {guest.guest?.id === guestData?.id && (
-                                <span className="ml-2 text-xs font-bold text-blue-600">(You)</span>
+                                <span className="ml-2 text-xs font-bold text-secondary">(You)</span>
                               )}
                             </p>
                             <p className="text-sm text-gray-600 mt-1">
                               Seat {guest.seat_number}
                             </p>
                             {guest.guest?.dietary_requirement && (
-                              <p className="text-xs text-gray-500 mt-2">
+                              <p className="text-xs text-gray-600 mt-2">
                                 🍽️ {guest.guest.dietary_requirement}
                               </p>
                             )}
                             {guest.guest?.dietary_other && (
-                              <p className="text-xs text-gray-500">
+                              <p className="text-xs text-gray-600">
                                 {guest.guest.dietary_other}
                               </p>
                             )}
                           </div>
                           <div className="text-right">
-                            <div className="text-2xl font-bold text-blue-600">
+                            <div className="text-2xl font-bold text-secondary">
                               {guest.seat_number}
                             </div>
                           </div>
@@ -983,7 +970,7 @@ export default function SeatingPage() {
                 )}
               </div>
 
-              <div className="border-t p-4 flex gap-3">
+              <div className="border-t border-gray-200 p-4 flex gap-3">
                 <button
                   onClick={() => setShowTableModal(false)}
                   className="flex-1 px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 font-medium transition-colors"
@@ -1003,18 +990,18 @@ export default function SeatingPage() {
                 <h2 className="text-2xl font-bold text-gray-900 mb-4">
                   Change Your Seat?
                 </h2>
-                <p className="text-gray-600 mb-6">
+                <p className="text-gray-700 mb-6">
                   By changing your seat, you will be unassigned from your current seat at Table {seatInfo?.tableNumber}, Seat {seatInfo?.seatNumber}. You'll need to select a new seat.
                 </p>
-                <p className="text-sm text-gray-500 mb-6">
+                <p className="text-sm text-gray-600 mb-6">
                   This action cannot be undone until you select a new seat.
                 </p>
               </div>
 
-              <div className="border-t p-4 flex gap-3">
+              <div className="border-t border-gray-200 p-4 flex gap-3">
                 <button
                   onClick={() => setShowChangeSeatConfirm(false)}
-                  className="flex-1 px-4 py-2 rounded-lg bg-gray-200 hover:bg-gray-300 text-gray-900 font-medium transition-colors"
+                  className="flex-1 px-4 py-2 rounded-lg bg-gray-300 hover:bg-gray-400 text-gray-900 font-medium transition-colors"
                 >
                   Cancel
                 </button>
@@ -1024,7 +1011,7 @@ export default function SeatingPage() {
                     handleUnassignSeat()
                   }}
                   disabled={loading}
-                  className="flex-1 px-4 py-2 rounded-lg bg-red-600 hover:bg-red-700 disabled:bg-gray-400 text-white font-medium transition-colors"
+                  className="flex-1 px-4 py-2 rounded-lg bg-destructive hover:bg-destructive/80 disabled:bg-gray-300 text-destructive-foreground font-medium transition-colors"
                 >
                   {loading ? 'Changing...' : 'Yes, Change Seat'}
                 </button>
