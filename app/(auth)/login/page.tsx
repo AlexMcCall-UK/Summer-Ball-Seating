@@ -2,7 +2,6 @@
 
 import { useState } from 'react'
 import { signInWithEmail } from '@/lib/auth'
-import Link from 'next/link'
 
 export default function LoginPage() {
   const [email, setEmail] = useState('')

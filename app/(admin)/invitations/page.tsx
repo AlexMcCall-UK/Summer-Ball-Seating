@@ -70,8 +70,9 @@ export default function InvitationsPage() {
       }
 
       // Parse CSV headers (handling both tab and comma separated)
-      const delimiter = lines[0].includes('\t') ? '\t' : ','
-      const headers = lines[0].split(delimiter).map((h) => h.trim().toLowerCase())
+      const headerLine = lines[0]!
+      const delimiter = headerLine.includes('\t') ? '\t' : ','
+      const headers = headerLine.split(delimiter).map((h) => h.trim().toLowerCase())
       
       console.log('Headers found:', headers)
       
@@ -92,9 +93,10 @@ export default function InvitationsPage() {
       let lastError = ''
 
       for (let i = 1; i < lines.length; i++) {
-        if (!lines[i].trim()) continue // Skip empty lines
+        const line = lines[i]!
+        if (!line.trim()) continue // Skip empty lines
         
-        const parts = lines[i].split(delimiter).map((p) => p.trim())
+        const parts = line.split(delimiter).map((p) => p.trim())
         if (parts.length < Math.max(nameIndex, emailIndex) + 1) {
           console.warn(`Row ${i} has insufficient columns`)
           continue

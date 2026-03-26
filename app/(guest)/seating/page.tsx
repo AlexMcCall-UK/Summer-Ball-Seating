@@ -4,7 +4,7 @@ import { useEffect, useState, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import Link from 'next/link'
 import { supabase } from '@/lib/supabase'
-import type { Tables as TablesType, Guests } from '@/lib/types'
+import type { Guests } from '@/lib/types'
 
 interface TableWithOccupancy {
   id: string
@@ -233,7 +233,7 @@ export default function SeatingPage() {
       // Find the table ID by table number from cached tables
       const currentTable = tables.find(t => t.table_number === seatInfo.tableNumber)
       if (!currentTable) {
-        console.error(`Table with number ${seatInfo.tableNumber} not found in:`, currentTables.map(t => t.table_number))
+        console.error(`Table with number ${seatInfo.tableNumber} not found in:`, tables.map(t => t.table_number))
         setError(`Table ${seatInfo.tableNumber} not found`)
         return
       }

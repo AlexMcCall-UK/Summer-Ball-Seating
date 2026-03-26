@@ -34,18 +34,21 @@ export async function GET() {
 
     // Calculate occupancy by counting non-null guest_id
     const occupancy: { [key: string]: number } = {}
-    tables.forEach((table) => {
+    ;(tables || []).forEach((table) => {
       occupancy[table.id] = 0
     })
 
-    seats.forEach((seat) => {
-      if (seat.guest_id) {
-        occupancy[seat.table_id]++
+    ;(seats || []).forEach((seat) => {
+      if (seat && seat.guest_id) {
+        const tableId = (seat as any).table_id
+        if (tableId && occupancy[tableId] !== undefined) {
+          occupancy[tableId]++
+        }
       }
     })
 
     // Format response
-    const tablesWithOccupancy = tables.map((table) => ({
+    const tablesWithOccupancy = (tables || []).map((table) => ({
       id: table.id,
       table_number: table.table_number,
       max_seats: table.max_seats,

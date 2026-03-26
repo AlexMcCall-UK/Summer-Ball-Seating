@@ -7,7 +7,7 @@ import Link from 'next/link'
 import AdminNav from '@/components/AdminNav'
 import { PieChart, Pie, Cell, ResponsiveContainer, Legend, Tooltip } from 'recharts'
 import { Users, Check, Mail, Clock } from 'lucide-react'
-import { Invitations, Tables } from '@/lib/types'
+import { Invitations } from '@/lib/types'
 
 interface DashboardStats {
   totalInvited: number
@@ -20,8 +20,6 @@ interface DashboardStats {
     total: number
   }>
 }
-
-const COLORS = ['#10b981', '#3b82f6', '#f59e0b']
 
 export default function AdminDashboard() {
   const router = useRouter()
