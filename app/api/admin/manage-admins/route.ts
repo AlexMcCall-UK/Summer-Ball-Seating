@@ -104,9 +104,8 @@ export async function GET() {
     if (error) throw error
 
     const admins = users.filter((u) => {
-      // Check both user_metadata and raw_user_meta_data for is_admin flag
-      const isAdmin = (u.user_metadata as any)?.is_admin === true || 
-                      (u.raw_user_meta_data as any)?.is_admin === true
+      // Check for is_admin flag in user_metadata
+      const isAdmin = (u.user_metadata as any)?.is_admin === true
       return isAdmin
     })
 
