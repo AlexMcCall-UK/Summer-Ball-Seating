@@ -103,6 +103,105 @@ export default function ExportPage() {
     document.body.removeChild(link)
   }
 
+  const downloadFullGuestList = async () => {
+    if (guests.length === 0) {
+      alert('No guests to export')
+      return
+    }
+
+    try {
+      // Try to fetch guests with emails from API
+      let emailMap = new Map<string, string>()
+      
+      try {
+        const res = await fetch('/api/guests/with-emails')
+        if (res.ok) {
+          const data = await res.json()
+          if (data.guests) {
+            emailMap = new Map(data.guests.map((g: any) => [g.id, g.email || '']))
+            console.log('Successfully fetched emails from API')
+          }
+        } else {
+          console.warn('Email API returned error:', res.status)
+        }
+      } catch (apiErr) {
+        console.warn('Could not fetch emails from API:', apiErr)
+        // Continue without emails - they will be empty strings
+      }
+
+      // Fetch tables and seats for seating info
+      const { data: tables, error: tablesError } = await supabase
+        .from('tables')
+        .select('id, table_number')
+
+      const { data: seats, error: seatsError } = await supabase
+        .from('seats')
+        .select('id, table_id, seat_number, guest_id')
+
+      if (tablesError || seatsError) {
+        throw new Error('Failed to fetch seating information')
+      }
+
+      // Create lookup maps
+      const tableMap = new Map(tables?.map((t: any) => [t.id, t.table_number]) || [])
+      const seatMap = new Map(seats?.map((s: any) => [s.guest_id, { tableNumber: tableMap.get(s.table_id), seatNumber: s.seat_number }]) || [])
+
+      // CSV headers
+      const headers = ['Table', 'Seat', 'Name', 'Alcohol', 'Dietary', 'Email']
+
+      // CSV rows - sorted by table and seat
+      const rows = guests
+        .map((guest) => {
+          const seatInfo = seatMap.get(guest.id)
+          const email = emailMap.get(guest.id) || ''
+          return {
+            tableNumber: seatInfo?.tableNumber || 999, // Unassigned at end
+            seatNumber: seatInfo?.seatNumber || 0,
+            row: [
+              seatInfo?.tableNumber || 'Unassigned',
+              seatInfo?.seatNumber || '',
+              `"${guest.name}"`,
+              `"${guest.alcohol_preference || ''}"`,
+              `"${guest.dietary_requirement === 'Other' ? guest.dietary_other : guest.dietary_requirement || ''}"`,
+              `"${email}"`,
+            ],
+          }
+        })
+        .sort((a, b) => {
+          // Sort first by table number (ascending)
+          if (a.tableNumber !== b.tableNumber) {
+            return a.tableNumber - b.tableNumber
+          }
+          // Then by seat number (ascending)
+          return a.seatNumber - b.seatNumber
+        })
+        .map((item) => item.row)
+
+      // Combine headers and rows
+      const csv = [headers, ...rows].map((row) => row.join(',')).join('\n')
+
+      // Download
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+      const link = document.createElement('a')
+      const url = URL.createObjectURL(blob)
+
+      link.setAttribute('href', url)
+      link.setAttribute('download', `summer-ball-full-guest-list-${new Date().toISOString().split('T')[0]}.csv`)
+      link.style.visibility = 'hidden'
+
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      
+      if (emailMap.size === 0) {
+        alert('Export complete! Note: Email column is empty. This requires SUPABASE_SERVICE_ROLE_KEY to be set.')
+      }
+    } catch (err) {
+      console.error('Error downloading full guest list:', err)
+      alert('Failed to download full guest list: ' + (err instanceof Error ? err.message : 'Unknown error'))
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -139,16 +238,32 @@ export default function ExportPage() {
 
         {/* Export Options */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Full Export */}
+          {/* Catering Export */}
           <div className="bg-card rounded-lg p-6 shadow-md border border-border">
-            <h2 className="text-xl font-bold text-foreground mb-4">Full Guest List</h2>
+            <h2 className="text-xl font-bold text-foreground mb-4">For Catering & Place Cards</h2>
             <p className="text-sm text-muted-foreground mb-6">
-              Export all guest information including dietary preferences, alcohol options, and seating status.
+              All guest details including dietary, alcohol preferences, and place card names.
             </p>
             <button
               onClick={downloadCSV}
               disabled={guests.length === 0}
               className="flex items-center gap-2 px-6 py-3 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/80 disabled:opacity-50 disabled:cursor-not-allowed w-full justify-center"
+            >
+              <Download className="w-5 h-5" />
+              Download CSV ({guests.length} guests)
+            </button>
+          </div>
+
+          {/* Full Guest List by Table */}
+          <div className="bg-card rounded-lg p-6 shadow-md border border-border">
+            <h2 className="text-xl font-bold text-foreground mb-4">Full Guest List</h2>
+            <p className="text-sm text-muted-foreground mb-6">
+              Organized by table & seat: Table, Seat, Name, Alcohol, Dietary, Email
+            </p>
+            <button
+              onClick={downloadFullGuestList}
+              disabled={guests.length === 0}
+              className="flex items-center gap-2 px-6 py-3 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed w-full justify-center"
             >
               <Download className="w-5 h-5" />
               Download CSV ({guests.length} guests)

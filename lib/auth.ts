@@ -62,7 +62,7 @@ export function getBaseUrl(): string {
 export async function getNextRedirectUrl() {
   const isAdmin = await isUserAdmin()
   if (isAdmin) {
-    return '/admin/dashboard'
+    return '/dashboard'
   }
   return '/seating'
 }

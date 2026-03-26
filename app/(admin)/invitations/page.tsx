@@ -179,6 +179,44 @@ export default function InvitationsPage() {
     }
   }
 
+  const handleCreateAuthUsers = async () => {
+    const pendingInvitations = invitations.filter((inv) => inv.status === 'pending')
+    
+    if (pendingInvitations.length === 0) {
+      alert('No pending invitations to add')
+      return
+    }
+
+    const confirmed = window.confirm(
+      `Create auth users for ${pendingInvitations.length} pending invitations? They will be able to receive magic link emails.`
+    )
+    if (!confirmed) return
+
+    try {
+      setError(null)
+      const response = await fetch('/api/admin/create-auth-users', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          invitations: pendingInvitations,
+        }),
+      })
+
+      const data = await response.json()
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Failed to create auth users')
+      }
+
+      alert(`Created ${data.created} auth users!\n(${data.skipped} already existed)`)
+      await fetchInvitations()
+    } catch (err) {
+      const errorMsg = err instanceof Error ? err.message : 'Unknown error'
+      console.error('Error creating auth users:', err)
+      setError(`Failed to create auth users: ${errorMsg}`)
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -228,6 +266,25 @@ export default function InvitationsPage() {
               onChange={handleCSVUpload}
               className="block w-full"
             />
+          </div>
+        </div>
+
+        {/* Create Auth Users Section */}
+        <div className="bg-card rounded-lg p-6 shadow-md border border-border mb-8">
+          <div className="flex justify-between items-center">
+            <div>
+              <h2 className="text-xl font-bold text-foreground mb-2">Step 1: Enable Magic Links</h2>
+              <p className="text-sm text-muted-foreground">
+                Create authentication accounts for pending invitations so they can receive magic link emails
+              </p>
+            </div>
+            <button
+              onClick={handleCreateAuthUsers}
+              disabled={invitations.filter((inv) => inv.status === 'pending').length === 0}
+              className="px-6 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
+            >
+              Create Auth Users
+            </button>
           </div>
         </div>
 
