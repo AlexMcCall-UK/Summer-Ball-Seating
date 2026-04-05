@@ -532,10 +532,17 @@ export default function SeatingPage() {
                   </div>
                 </div>
 
+                {guestData?.is_locked && (
+                  <div className="mb-4 p-4 bg-blue-500/20 border-2 border-blue-400 rounded-lg">
+                    <p className="text-sm text-blue-100">🔒 Your selections have been locked by the organizers and can no longer be modified.</p>
+                  </div>
+                )}
+
                 <div className="flex gap-3">
                   <button
                     onClick={() => setEditingSeatedInfo(true)}
-                    className="flex-1 px-4 py-3 rounded-lg bg-gray-100 hover:bg-gray-200 text-gray-900 font-semibold transition-colors"
+                    disabled={guestData?.is_locked || loading}
+                    className="flex-1 px-4 py-3 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:bg-gray-300 disabled:cursor-not-allowed text-gray-900 font-semibold transition-colors"
                   >
                     Edit Details
                   </button>
@@ -547,8 +554,8 @@ export default function SeatingPage() {
                   </button>
                   <button
                     onClick={() => setShowChangeSeatConfirm(true)}
-                    disabled={loading}
-                    className="flex-1 px-4 py-3 rounded-lg bg-destructive hover:bg-destructive/80 disabled:bg-gray-300 text-destructive-foreground font-semibold transition-colors"
+                    disabled={guestData?.is_locked || loading}
+                    className="flex-1 px-4 py-3 rounded-lg bg-destructive hover:bg-destructive/80 disabled:bg-gray-300 disabled:cursor-not-allowed text-destructive-foreground font-semibold transition-colors"
                   >
                     {loading ? 'Changing...' : 'Change Seat'}
                   </button>

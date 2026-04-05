@@ -33,11 +33,12 @@ export interface Guests {
 
 export interface Invitations {
   id: string
+  order_id: string
   email: string
-  name: string
-  status: 'pending' | 'sent' | 'accepted'
-  invited_at: string
-  first_access_at: string | null
+  student_id: string | null
+  student_name: string
+  quantity: number | null
+  purchase_date: string | null
   created_at: string
   updated_at: string
 }

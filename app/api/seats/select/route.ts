@@ -126,12 +126,20 @@ export async function POST(request: NextRequest) {
     // Get or create the guest record
     const { data: existingGuest, error: guestCheckError } = await supabase
       .from('guests')
-      .select('id')
+      .select('id, is_locked')
       .eq('user_id', userData.user.id)
       .single()
 
     if (guestCheckError && guestCheckError.code !== 'PGRST116') {
       throw guestCheckError
+    }
+
+    // Check if guest is locked
+    if (existingGuest && existingGuest.is_locked) {
+      return NextResponse.json(
+        { error: 'Your selections are locked and cannot be modified' },
+        { status: 403 }
+      )
     }
 
     let guestId: string
@@ -290,7 +298,7 @@ export async function DELETE(request: NextRequest) {
     // Get guest
     const { data: guest, error: guestError } = await supabase
       .from('guests')
-      .select('id, seat_id')
+      .select('id, seat_id, is_locked')
       .eq('user_id', userData.user.id)
       .single()
 
@@ -298,6 +306,14 @@ export async function DELETE(request: NextRequest) {
       return NextResponse.json(
         { error: 'Guest not found' },
         { status: 404 }
+      )
+    }
+
+    // Check if guest is locked
+    if (guest.is_locked) {
+      return NextResponse.json(
+        { error: 'Your selections are locked and cannot be modified' },
+        { status: 403 }
       )
     }
 

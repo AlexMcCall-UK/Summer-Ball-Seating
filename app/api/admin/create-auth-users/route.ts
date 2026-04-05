@@ -35,6 +35,9 @@ export async function POST(request: NextRequest) {
           email: invitation.email,
           password: Math.random().toString(36).slice(-12), // Random password - not used with magic links
           email_confirm: false, // Don't auto-confirm - let them use magic link
+          user_metadata: {
+            name: invitation.name, // Store the guest name
+          },
         })
 
         if (error) {

@@ -151,11 +151,26 @@ export async function POST(request: NextRequest) {
     // Check if guest exists
     const { data: existingGuest } = await supabase
       .from('guests')
-      .select('id')
+      .select('id, is_locked')
       .eq('user_id', userData.user.id)
       .single()
 
+    // Check if guest is locked
+    if (existingGuest && existingGuest.is_locked) {
+      return NextResponse.json(
+        { error: 'Your selections are locked and cannot be modified' },
+        { status: 403 }
+      )
+    }
+
     let result
+
+    // Clean dietary requirement - remove "None" if other options exist
+    let cleanedDiary = dietary_requirement || 'None'
+    if (cleanedDiary !== 'None') {
+      const items = cleanedDiary.split(', ').filter((d: string) => d && d !== 'None')
+      cleanedDiary = items.length > 0 ? items.join(', ') : 'None'
+    }
 
     if (existingGuest) {
       // Update existing guest
@@ -164,7 +179,7 @@ export async function POST(request: NextRequest) {
         .update({
           name,
           place_card_name,
-          dietary_requirement: dietary_requirement || 'None',
+          dietary_requirement: cleanedDiary,
           dietary_other: dietary_other || null,
           alcohol_preference,
           updated_at: new Date().toISOString(),
@@ -180,7 +195,7 @@ export async function POST(request: NextRequest) {
           user_id: userData.user.id,
           name,
           place_card_name,
-          dietary_requirement: dietary_requirement || 'None',
+          dietary_requirement: cleanedDiary,
           dietary_other: dietary_other || null,
           alcohol_preference,
         })

@@ -62,6 +62,13 @@ export default function ExportPage() {
       return
     }
 
+    // Helper function to clean dietary requirement
+    const cleanDietaryRequirement = (dietary: string) => {
+      if (!dietary) return 'None'
+      const items = dietary.split(', ').filter((d: string) => d && d !== 'None')
+      return items.length > 0 ? items.join(', ') : 'None'
+    }
+
     // CSV headers
     const headers = [
       'Name',
@@ -78,7 +85,7 @@ export default function ExportPage() {
     const rows = guests.map((guest) => [
       `"${guest.name}"`,
       `"${guest.place_card_name}"`,
-      `"${guest.dietary_requirement}"`,
+      `"${cleanDietaryRequirement(guest.dietary_requirement)}"`,
       `"${guest.dietary_other || ''}"`,
       `"${guest.alcohol_preference}"`,
       guest.seat_id ? 'Yes' : 'No',
@@ -112,6 +119,7 @@ export default function ExportPage() {
     try {
       // Try to fetch guests with emails from API
       let emailMap = new Map<string, string>()
+      let userNameMap = new Map<string, string>()
       
       try {
         const res = await fetch('/api/guests/with-emails')
@@ -119,7 +127,8 @@ export default function ExportPage() {
           const data = await res.json()
           if (data.guests) {
             emailMap = new Map(data.guests.map((g: any) => [g.id, g.email || '']))
-            console.log('Successfully fetched emails from API')
+            userNameMap = new Map(data.guests.map((g: any) => [g.id, g.user_name || '']))
+            console.log('Successfully fetched emails and user names from API')
           }
         } else {
           console.warn('Email API returned error:', res.status)
@@ -147,13 +156,14 @@ export default function ExportPage() {
       const seatMap = new Map(seats?.map((s: any) => [s.guest_id, { tableNumber: tableMap.get(s.table_id), seatNumber: s.seat_number }]) || [])
 
       // CSV headers
-      const headers = ['Table', 'Seat', 'Name', 'Alcohol', 'Dietary', 'Email']
+      const headers = ['Table', 'Seat', 'Name', 'Alcohol', 'Dietary', 'User Name', 'Email']
 
       // CSV rows - sorted by table and seat
       const rows = guests
         .map((guest) => {
           const seatInfo = seatMap.get(guest.id)
           const email = emailMap.get(guest.id) || ''
+          const userName = userNameMap.get(guest.id) || ''
           return {
             tableNumber: seatInfo?.tableNumber || 999, // Unassigned at end
             seatNumber: seatInfo?.seatNumber || 0,
@@ -163,6 +173,7 @@ export default function ExportPage() {
               `"${guest.name}"`,
               `"${guest.alcohol_preference || ''}"`,
               `"${guest.dietary_requirement === 'Other' ? guest.dietary_other : guest.dietary_requirement || ''}"`,
+              `"${userName}"`,
               `"${email}"`,
             ],
           }
@@ -194,7 +205,7 @@ export default function ExportPage() {
       document.body.removeChild(link)
       
       if (emailMap.size === 0) {
-        alert('Export complete! Note: Email column is empty. This requires SUPABASE_SERVICE_ROLE_KEY to be set.')
+        alert('Export complete! Note: User Name and Email columns are empty. This requires SUPABASE_SERVICE_ROLE_KEY to be set.')
       }
     } catch (err) {
       console.error('Error downloading full guest list:', err)

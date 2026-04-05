@@ -27,15 +27,38 @@ export async function isUserAdmin(): Promise<boolean> {
 }
 
 /**
- * Sign in with email (magic link)
+ * Authenticate with email and order ID
  */
-export async function signInWithEmail(email: string) {
-  return await supabase.auth.signInWithOtp({
-    email,
-    options: {
-      emailRedirectTo: `${getBaseUrl()}/callback`,
-    },
-  })
+export async function verifyOrderCredentials(email: string, order_id: string) {
+  try {
+    const response = await fetch('/api/auth/login', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({ email, order_id }),
+    })
+
+    if (!response.ok) {
+      const data = await response.json()
+      return { error: new Error(data.error || 'Authentication failed') }
+    }
+
+    const data = await response.json()
+    
+    // Set the session in Supabase client
+    if (data.session) {
+      await supabase.auth.setSession({
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+      })
+    }
+
+    return { data }
+  } catch (error) {
+    console.error('Authentication error:', error)
+    return { error: error instanceof Error ? error : new Error('Authentication failed') }
+  }
 }
 
 /**

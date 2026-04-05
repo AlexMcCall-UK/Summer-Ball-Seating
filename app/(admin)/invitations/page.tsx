@@ -13,6 +13,7 @@ export default function InvitationsPage() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [invitations, setInvitations] = useState<any[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [uploadProgress, setUploadProgress] = useState<string | null>(null)
 
   useEffect(() => {
     const checkAdminStatus = async () => {
@@ -61,11 +62,13 @@ export default function InvitationsPage() {
 
     try {
       setError(null)
+      setUploadProgress('Parsing CSV...')
       const text = await file.text()
       const lines = text.trim().split('\n')
 
       if (lines.length < 2) {
         setError('CSV must have at least a header row and one data row')
+        setUploadProgress(null)
         return
       }
 
@@ -73,149 +76,127 @@ export default function InvitationsPage() {
       const headerLine = lines[0]!
       const delimiter = headerLine.includes('\t') ? '\t' : ','
       const headers = headerLine.split(delimiter).map((h) => h.trim().toLowerCase())
-      
+
       console.log('Headers found:', headers)
-      
-      // Find column indices - support both "student_name"/"student_email" and "name"/"email"
-      const nameIndex = headers.findIndex((h) => h.includes('student_name') || (h === 'name' && !h.includes('student')))
-      const emailIndex = headers.findIndex((h) => h.includes('student_email') || (h === 'email' && !h.includes('student')))
 
-      console.log('Name index:', nameIndex, 'Email index:', emailIndex)
+      // Find column indices - match ticketing system export format
+      const uuidIndex = headers.findIndex((h) => h === 'uuid')
+      const studentIdIndex = headers.findIndex((h) => h === 'student_id')
+      const studentNameIndex = headers.findIndex((h) => h === 'student_name')
+      const studentEmailIndex = headers.findIndex((h) => h === 'student_email')
+      const quantityIndex = headers.findIndex((h) => h === 'quantity')
+      const purchaseDateIndex = headers.findIndex((h) => h === 'purchase_date')
 
-      if (nameIndex === -1 || emailIndex === -1) {
-        setError(`CSV must have "student_name"/"name" and "student_email"/"email" columns. Found: ${headers.join(', ')}`)
+      console.log('Indices:', {
+        uuidIndex,
+        studentIdIndex,
+        studentNameIndex,
+        studentEmailIndex,
+        quantityIndex,
+        purchaseDateIndex,
+      })
+
+      if (
+        uuidIndex === -1 ||
+        studentNameIndex === -1 ||
+        studentEmailIndex === -1
+      ) {
+        setError(
+          `CSV must have "uuid", "student_name", and "student_email" columns. Found: ${headers.join(', ')}`
+        )
+        setUploadProgress(null)
         return
       }
 
-      let insertedCount = 0
-      let skippedCount = 0
-      let errorCount = 0
-      let lastError = ''
+      // Collect invitations to insert
+      const invitationsToInsert = []
 
       for (let i = 1; i < lines.length; i++) {
         const line = lines[i]!
         if (!line.trim()) continue // Skip empty lines
-        
+
         const parts = line.split(delimiter).map((p) => p.trim())
-        if (parts.length < Math.max(nameIndex, emailIndex) + 1) {
+        const maxIndex = Math.max(
+          uuidIndex,
+          studentIdIndex,
+          studentNameIndex,
+          studentEmailIndex,
+          quantityIndex,
+          purchaseDateIndex
+        )
+
+        if (parts.length < maxIndex + 1) {
           console.warn(`Row ${i} has insufficient columns`)
           continue
         }
 
-        const name = parts[nameIndex]
-        const email = parts[emailIndex]
+        const orderId = parts[uuidIndex]
+        const studentId = studentIdIndex !== -1 ? parts[studentIdIndex] : null
+        const studentName = parts[studentNameIndex]
+        const studentEmail = parts[studentEmailIndex]
+        const quantity = quantityIndex !== -1 ? parseInt(parts[quantityIndex], 10) : null
+        const purchaseDate = purchaseDateIndex !== -1 ? parts[purchaseDateIndex] : null
 
-        if (!name || !email) {
-          console.warn(`Row ${i} missing name or email: ${name}, ${email}`)
+        if (!orderId || !studentName || !studentEmail) {
+          console.warn(
+            `Row ${i} missing required fields: orderId=${orderId}, studentName=${studentName}, studentEmail=${studentEmail}`
+          )
           continue
         }
 
-        // Insert or skip if duplicate
-        const { error: insertError } = await supabase
-          .from('invitations')
-          .insert({
-            name,
-            email,
-            status: 'pending',
-          })
-
-        if (insertError) {
-          console.error(`Insert error for ${email}:`, insertError)
-          if (insertError.code === '23505') {
-            // Unique violation - skip duplicate
-            skippedCount++
-          } else {
-            errorCount++
-            lastError = insertError.message
-          }
-        } else {
-          insertedCount++
-        }
+        invitationsToInsert.push({
+          order_id: orderId,
+          email: studentEmail,
+          student_id: studentId,
+          student_name: studentName,
+          quantity: quantity,
+          purchase_date: purchaseDate,
+        })
       }
+
+      setUploadProgress(`Uploading ${invitationsToInsert.length} invitations...`)
+
+      // Call admin API endpoint
+      const { data: authData } = await supabase.auth.getSession()
+      const token = authData.session?.access_token
+
+      const response = await fetch('/api/admin/upload-invitations', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({ invitations: invitationsToInsert }),
+      })
+
+      const result = await response.json()
+
+      if (!response.ok) {
+        setError(`Upload failed: ${result.error}`)
+        setUploadProgress(null)
+        return
+      }
+
+      const { insertedCount, skippedCount, errorCount, errors } = result
 
       const message = `Uploaded!\nInserted: ${insertedCount}, Skipped: ${skippedCount}${errorCount > 0 ? `, Errors: ${errorCount}` : ''}`
       alert(message)
-      
+
       if (errorCount > 0) {
-        setError(`Some rows failed to insert: ${lastError}`)
+        setError(`Some rows failed to insert: ${errors.join('; ')}`)
       }
-      
+
       await fetchInvitations()
     } catch (err) {
       const errorMsg = err instanceof Error ? err.message : String(err)
       console.error('Error uploading CSV:', err)
       setError(`Failed to upload CSV: ${errorMsg}`)
+    } finally {
+      setUploadProgress(null)
     }
   }
 
-  const handleSendEmails = async () => {
-    const confirmed = window.confirm(
-      `Send emails to ${invitations.filter((inv) => inv.status === 'pending').length} pending invitations?`
-    )
-    if (!confirmed) return
-
-    try {
-      setError(null)
-      const pendingInvitations = invitations.filter((inv) => inv.status === 'pending')
-
-      for (const invitation of pendingInvitations) {
-        // Update status to 'sent'
-        const { error: updateError } = await supabase
-          .from('invitations')
-          .update({ status: 'sent' })
-          .eq('id', invitation.id)
-
-        if (updateError) throw updateError
-
-        // In production, send actual email via Supabase email service
-        // For now, we'll just update the status
-      }
-
-      alert(`Emails sent to ${pendingInvitations.length} guests!`)
-      await fetchInvitations()
-    } catch (err) {
-      console.error('Error sending emails:', err)
-      setError('Failed to send emails: ' + (err instanceof Error ? err.message : 'Unknown error'))
-    }
-  }
-
-  const handleCreateAuthUsers = async () => {
-    const pendingInvitations = invitations.filter((inv) => inv.status === 'pending')
-    
-    if (pendingInvitations.length === 0) {
-      alert('No pending invitations to add')
-      return
-    }
-
-    const confirmed = window.confirm(
-      `Create auth users for ${pendingInvitations.length} pending invitations? They will be able to receive magic link emails.`
-    )
-    if (!confirmed) return
-
-    try {
-      setError(null)
-      const response = await fetch('/api/admin/create-auth-users', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          invitations: pendingInvitations,
-        }),
-      })
-
-      const data = await response.json()
-
-      if (!response.ok) {
-        throw new Error(data.error || 'Failed to create auth users')
-      }
-
-      alert(`Created ${data.created} auth users!\n(${data.skipped} already existed)`)
-      await fetchInvitations()
-    } catch (err) {
-      const errorMsg = err instanceof Error ? err.message : 'Unknown error'
-      console.error('Error creating auth users:', err)
-      setError(`Failed to create auth users: ${errorMsg}`)
-    }
-  }
+  const pendingCount = invitations.length
 
   if (loading) {
     return (
@@ -229,9 +210,6 @@ export default function InvitationsPage() {
     return null
   }
 
-  const pendingCount = invitations.filter((inv) => inv.status === 'pending').length
-  const sentCount = invitations.filter((inv) => inv.status === 'sent').length
-
   return (
     <div className="min-h-screen bg-background">
       <AdminNav />
@@ -243,109 +221,98 @@ export default function InvitationsPage() {
               <ArrowLeft className="w-4 h-4" />
               Back to Dashboard
             </Link>
-            <h1 className="text-4xl font-bold text-foreground mb-2">Manage Invitations</h1>
-            <p className="text-muted-foreground">Upload guest list and send magic link emails</p>
+            <h1 className="text-4xl font-bold text-foreground mb-2">Import Ticketholders</h1>
+            <p className="text-muted-foreground">Upload the CSV export from your ticketing system</p>
           </div>
 
         {error && (
           <div className="mb-6 p-4 bg-destructive/10 border border-destructive rounded-lg">
-            <p className="text-destructive">{error}</p>
+            <p className="text-destructive text-sm">{error}</p>
           </div>
         )}
 
         {/* CSV Upload Section */}
         <div className="bg-card rounded-lg p-6 shadow-md border border-border mb-8">
-          <h2 className="text-xl font-bold text-foreground mb-4">Upload Guest List (CSV)</h2>
-          <p className="text-sm text-muted-foreground mb-4">
-            Format: CSV with columns "name" and "email". Duplicate emails will be skipped.
+          <h2 className="text-xl font-bold text-foreground mb-4">Upload Ticketholders CSV</h2>
+          <p className="text-sm text-muted-foreground mb-6">
+            Required columns: <code className="bg-muted px-2 py-1 rounded text-xs">uuid</code>,{' '}
+            <code className="bg-muted px-2 py-1 rounded text-xs">student_email</code>,{' '}
+            <code className="bg-muted px-2 py-1 rounded text-xs">student_name</code>
           </p>
-          <div className="border-2 border-dashed border-border rounded-lg p-8 text-center">
+          {uploadProgress && (
+            <div className="mb-4 p-3 bg-blue-50 border border-blue-200 rounded-lg">
+              <p className="text-sm text-blue-700">{uploadProgress}</p>
+              <div className="mt-2 w-full bg-gray-200 rounded-full h-2">
+                <div className="bg-blue-600 h-2 rounded-full w-1/3 animate-pulse"></div>
+              </div>
+            </div>
+          )}
+          <div className="border-2 border-dashed border-border rounded-lg p-8 text-center hover:border-primary/50 transition">
             <input
               type="file"
-              accept=".csv"
+              accept=".csv,.tsv"
               onChange={handleCSVUpload}
-              className="block w-full"
+              disabled={uploadProgress !== null}
+              className="block w-full cursor-pointer"
             />
+            <p className="text-xs text-muted-foreground mt-2">Tab or comma separated values</p>
           </div>
         </div>
 
-        {/* Create Auth Users Section */}
-        <div className="bg-card rounded-lg p-6 shadow-md border border-border mb-8">
-          <div className="flex justify-between items-center">
-            <div>
-              <h2 className="text-xl font-bold text-foreground mb-2">Step 1: Enable Magic Links</h2>
-              <p className="text-sm text-muted-foreground">
-                Create authentication accounts for pending invitations so they can receive magic link emails
-              </p>
-            </div>
-            <button
-              onClick={handleCreateAuthUsers}
-              disabled={invitations.filter((inv) => inv.status === 'pending').length === 0}
-              className="px-6 py-2 rounded-lg bg-blue-600 text-white font-medium hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Create Auth Users
-            </button>
-          </div>
-        </div>
-
-        {/* Send Emails Section */}
-        <div className="bg-card rounded-lg p-6 shadow-md border border-border mb-8">
-          <div className="flex justify-between items-center">
-            <div>
-              <h2 className="text-xl font-bold text-foreground mb-2">Send Invitations</h2>
-              <p className="text-sm text-muted-foreground">
-                {pendingCount} pending, {sentCount} already sent
-              </p>
-            </div>
-            <button
-              onClick={handleSendEmails}
-              disabled={pendingCount === 0}
-              className="px-6 py-2 rounded-lg bg-primary text-primary-foreground font-medium hover:bg-primary/80 disabled:opacity-50 disabled:cursor-not-allowed"
-            >
-              Send {pendingCount} Emails
-            </button>
-          </div>
-        </div>
-
-        {/* Invitations List */}
+        {/* Ticketholders List */}
         <div className="bg-card rounded-lg p-6 shadow-md border border-border">
-          <h2 className="text-xl font-bold text-foreground mb-4">Invitations ({invitations.length})</h2>
-          <div className="overflow-x-auto">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-border">
-                  <th className="text-left py-3 px-4 font-semibold text-foreground">Name</th>
-                  <th className="text-left py-3 px-4 font-semibold text-foreground">Email</th>
-                  <th className="text-left py-3 px-4 font-semibold text-foreground">Status</th>
-                  <th className="text-left py-3 px-4 font-semibold text-foreground">Date Added</th>
-                </tr>
-              </thead>
-              <tbody>
-                {invitations.map((invitation) => (
-                  <tr key={invitation.id} className="border-b border-border hover:bg-muted/50">
-                    <td className="py-3 px-4 text-foreground">{invitation.name}</td>
-                    <td className="py-3 px-4 text-foreground">{invitation.email}</td>
-                    <td className="py-3 px-4">
-                      <span
-                        className={`px-3 py-1 rounded-full text-xs font-medium ${
-                          invitation.status === 'pending'
-                            ? 'bg-amber-500/20 text-amber-700'
-                            : invitation.status === 'sent'
-                              ? 'bg-blue-500/20 text-blue-700'
-                              : 'bg-green-500/20 text-green-700'
-                        }`}
-                      >
-                        {invitation.status.charAt(0).toUpperCase() + invitation.status.slice(1)}
-                      </span>
-                    </td>
-                    <td className="py-3 px-4 text-muted-foreground">
-                      {new Date(invitation.created_at).toLocaleDateString()}
-                    </td>
+          <h2 className="text-xl font-bold text-foreground mb-4">
+            Imported Ticketholders ({invitations.length})
+          </h2>
+
+          {invitations.length === 0 ? (
+            <p className="text-muted-foreground text-sm py-8 text-center">
+              No ticketholders imported yet. Upload a CSV file above.
+            </p>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b border-border">
+                    <th className="text-left py-3 px-4 font-semibold text-foreground">
+                      Student Name
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-foreground">Email</th>
+                    <th className="text-left py-3 px-4 font-semibold text-foreground">
+                      Student ID
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-foreground">
+                      Quantity
+                    </th>
+                    <th className="text-left py-3 px-4 font-semibold text-foreground">
+                      Purchase Date
+                    </th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {invitations.map((invitation) => (
+                    <tr key={invitation.id} className="border-b border-border hover:bg-muted/50">
+                      <td className="py-3 px-4 text-foreground font-medium">
+                        {invitation.student_name}
+                      </td>
+                      <td className="py-3 px-4 text-foreground">{invitation.email}</td>
+                      <td className="py-3 px-4 text-muted-foreground text-xs">
+                        {invitation.student_id || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-muted-foreground">
+                        {invitation.quantity || '—'}
+                      </td>
+                      <td className="py-3 px-4 text-muted-foreground text-xs">
+                        {invitation.purchase_date
+                          ? new Date(invitation.purchase_date).toLocaleDateString()
+                          : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
         </div>
         </div>
       </div>

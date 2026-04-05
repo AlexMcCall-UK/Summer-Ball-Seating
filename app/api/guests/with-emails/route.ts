@@ -28,13 +28,17 @@ export async function GET() {
 
     if (usersError) throw usersError
 
-    // Create a map of user_id -> email
-    const userEmailMap = new Map(users.map((u) => [u.id, u.email]))
+    // Create a map of user_id -> {email, name}
+    const userEmailMap = new Map(users.map((u) => [u.id, {
+      email: u.email,
+      name: u.user_metadata?.name || u.email?.split('@')[0] || ''
+    }]))
 
-    // Combine guests with their emails
+    // Combine guests with their emails and names
     const guestsWithEmails = (guests || []).map((guest) => ({
       ...guest,
-      email: userEmailMap.get(guest.user_id) || '',
+      email: userEmailMap.get(guest.user_id)?.email || '',
+      user_name: userEmailMap.get(guest.user_id)?.name || '',
     }))
 
     return NextResponse.json({

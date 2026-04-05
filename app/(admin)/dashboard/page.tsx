@@ -341,12 +341,21 @@ export default function AdminDashboard() {
                     )
                     if (confirmed) {
                       try {
-                        const { error } = await supabase
-                          .from('guests')
-                          .update({ is_locked: true })
-                          .gte('created_at', '1900-01-01')
+                        const { data: session } = await supabase.auth.getSession()
+                        const response = await fetch('/api/admin/lock-guests', {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${session?.session?.access_token}`,
+                          },
+                          body: JSON.stringify({ action: 'lock' }),
+                        })
                         
-                        if (error) throw error
+                        if (!response.ok) {
+                          const error = await response.json()
+                          throw new Error(error.error || 'Failed to lock guests')
+                        }
+                        
                         alert('All guests locked in successfully!')
                         await fetchDashboardData()
                       } catch (err) {
@@ -358,6 +367,41 @@ export default function AdminDashboard() {
                 >
                   <h3 className="font-semibold text-destructive mb-1">Lock In Selections</h3>
                   <p className="text-xs text-muted-foreground">Freeze all guest choices</p>
+                </button>
+
+                <button
+                  onClick={async () => {
+                    const confirmed = window.confirm(
+                      'Are you sure? This will unlock all guests and allow them to make changes again.'
+                    )
+                    if (confirmed) {
+                      try {
+                        const { data: session } = await supabase.auth.getSession()
+                        const response = await fetch('/api/admin/lock-guests', {
+                          method: 'POST',
+                          headers: {
+                            'Content-Type': 'application/json',
+                            Authorization: `Bearer ${session?.session?.access_token}`,
+                          },
+                          body: JSON.stringify({ action: 'unlock' }),
+                        })
+                        
+                        if (!response.ok) {
+                          const error = await response.json()
+                          throw new Error(error.error || 'Failed to unlock guests')
+                        }
+                        
+                        alert('All guests unlocked successfully!')
+                        await fetchDashboardData()
+                      } catch (err) {
+                        alert('Failed to unlock guests: ' + (err instanceof Error ? err.message : 'Unknown error'))
+                      }
+                    }
+                  }}
+                  className="block p-4 rounded-lg bg-blue-500/10 hover:bg-blue-500/20 border border-blue-500/50 transition text-left"
+                >
+                  <h3 className="font-semibold text-blue-600 mb-1">Unlock Selections</h3>
+                  <p className="text-xs text-muted-foreground">Allow guests to make changes again</p>
                 </button>
 
                 <button
@@ -379,13 +423,22 @@ export default function AdminDashboard() {
                     }
 
                     try {
-                      // Delete all guests
-                      const { error } = await supabase
-                        .from('guests')
-                        .delete()
-                        .gte('created_at', '1900-01-01')
+                      // Delete all guests via API
+                      const { data: session } = await supabase.auth.getSession()
+                      const response = await fetch('/api/admin/delete-data', {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          Authorization: `Bearer ${session?.session?.access_token}`,
+                        },
+                        body: JSON.stringify({ action: 'delete-guests' }),
+                      })
                       
-                      if (error) throw error
+                      if (!response.ok) {
+                        const error = await response.json()
+                        throw new Error(error.error || 'Failed to delete guests')
+                      }
+                      
                       alert('All guests deleted successfully!')
                       await fetchDashboardData()
                     } catch (err) {
@@ -417,28 +470,82 @@ export default function AdminDashboard() {
                     }
 
                     try {
-                      // Delete all invitations
-                      const { error } = await supabase
-                        .from('invitations')
-                        .delete()
-                        .gte('created_at', '1900-01-01')
+                      // Delete all invitations via API
+                      const { data: session } = await supabase.auth.getSession()
+                      const response = await fetch('/api/admin/delete-data', {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          Authorization: `Bearer ${session?.session?.access_token}`,
+                        },
+                        body: JSON.stringify({ action: 'delete-invitations' }),
+                      })
                       
-                      if (error) {
-                        console.error('Delete error:', error)
-                        throw error
+                      if (!response.ok) {
+                        const error = await response.json()
+                        throw new Error(error.error || 'Failed to delete invitations')
                       }
+                      
                       alert('All invitations deleted successfully!')
                       await fetchDashboardData()
                     } catch (err) {
                       console.error('Error deleting invitations:', err)
-                      const errorMsg = err instanceof Error ? err.message : (typeof err === 'object' && err !== null && 'message' in err ? (err as any).message : String(err))
-                      alert('Failed to delete invitations: ' + errorMsg)
+                      alert('Failed to delete invitations: ' + (err instanceof Error ? err.message : 'Unknown error'))
                     }
                   }}
                   className="block p-4 rounded-lg bg-red-900/20 hover:bg-red-900/30 border border-red-600/50 transition text-left"
                 >
                   <h3 className="font-semibold text-red-600 mb-1">Delete All Invitations</h3>
                   <p className="text-xs text-muted-foreground">Remove all invitation records permanently</p>
+                </button>
+
+                <button
+                  onClick={async () => {
+                    const confirmStep1 = window.confirm(
+                      'This will DELETE all user accounts (except the current admin). Are you absolutely sure?'
+                    )
+                    if (!confirmStep1) return
+
+                    const confirmStep2 = window.confirm(
+                      'This is irreversible. Type "DELETE ALL" in the next prompt to confirm.'
+                    )
+                    if (!confirmStep2) return
+
+                    const userInput = window.prompt('Type "DELETE ALL" to confirm:')
+                    if (userInput !== 'DELETE ALL') {
+                      alert('Cancelled.')
+                      return
+                    }
+
+                    try {
+                      // Delete all users via API
+                      const { data: session } = await supabase.auth.getSession()
+                      const response = await fetch('/api/admin/delete-data', {
+                        method: 'POST',
+                        headers: {
+                          'Content-Type': 'application/json',
+                          Authorization: `Bearer ${session?.session?.access_token}`,
+                        },
+                        body: JSON.stringify({ action: 'delete-users' }),
+                      })
+                      
+                      if (!response.ok) {
+                        const error = await response.json()
+                        throw new Error(error.error || 'Failed to delete users')
+                      }
+                      
+                      const result = await response.json()
+                      alert(`All users deleted successfully! (Removed ${result.deletedCount} user(s))`)
+                      await fetchDashboardData()
+                    } catch (err) {
+                      console.error('Error deleting users:', err)
+                      alert('Failed to delete users: ' + (err instanceof Error ? err.message : 'Unknown error'))
+                    }
+                  }}
+                  className="block p-4 rounded-lg bg-red-950/30 hover:bg-red-950/40 border border-red-700/50 transition text-left"
+                >
+                  <h3 className="font-semibold text-red-700 mb-1">Delete All Users</h3>
+                  <p className="text-xs text-muted-foreground">Remove all user accounts permanently (keeps current admin)</p>
                 </button>
               </div>
             </div>
