@@ -541,26 +541,26 @@ export default function SeatingPage() {
                   </div>
                 )}
 
-                <div className="flex gap-3">
+                <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-3">
                   <button
                     onClick={() => setEditingSeatedInfo(true)}
                     disabled={guestData?.is_locked || loading}
-                    className="flex-1 px-4 py-3 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:bg-gray-300 disabled:cursor-not-allowed text-gray-900 font-semibold transition-colors"
+                    className="px-3 md:px-4 py-2 md:py-3 rounded-lg bg-gray-100 hover:bg-gray-200 disabled:bg-gray-300 disabled:cursor-not-allowed text-gray-900 font-semibold transition-colors text-sm md:text-base"
                   >
-                    Edit Details
+                    Edit
                   </button>
                   <button
                     onClick={openTableModal}
-                    className="flex-1 px-4 py-3 rounded-lg bg-secondary hover:bg-secondary/80 text-white font-semibold transition-colors"
+                    className="px-3 md:px-4 py-2 md:py-3 rounded-lg bg-secondary hover:bg-secondary/80 text-white font-semibold transition-colors text-sm md:text-base"
                   >
-                    View My Table
+                    View Table
                   </button>
                   <button
                     onClick={() => setShowChangeSeatConfirm(true)}
                     disabled={guestData?.is_locked || loading}
-                    className="flex-1 px-4 py-3 rounded-lg bg-destructive hover:bg-destructive/80 disabled:bg-gray-300 disabled:cursor-not-allowed text-destructive-foreground font-semibold transition-colors"
+                    className="px-3 md:px-4 py-2 md:py-3 rounded-lg bg-destructive hover:bg-destructive/80 disabled:bg-gray-300 disabled:cursor-not-allowed text-destructive-foreground font-semibold transition-colors text-sm md:text-base"
                   >
-                    {loading ? 'Changing...' : 'Change Seat'}
+                    {loading ? 'Changing...' : 'Change'}
                   </button>
                   <button
                     onClick={() => {
@@ -570,9 +570,9 @@ export default function SeatingPage() {
                       setSeats([])
                       router.push('/logout')
                     }}
-                    className="flex-1 px-4 py-3 rounded-lg bg-primary hover:bg-primary/80 text-primary-foreground font-semibold transition-colors"
+                    className="px-3 md:px-4 py-2 md:py-3 rounded-lg bg-primary hover:bg-primary/80 text-primary-foreground font-semibold transition-colors text-sm md:text-base"
                   >
-                    Finished
+                    Done
                   </button>
                 </div>
               </div>
@@ -735,7 +735,7 @@ export default function SeatingPage() {
               <h2 className="text-2xl font-bold text-foreground mb-6">
                 Select a Table
               </h2>
-            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 justify-items-center">
+            <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-4 justify-items-center px-2">
               {tables.map((table) => (
                 <button
                   key={table.id}
@@ -962,16 +962,23 @@ export default function SeatingPage() {
                           setFormVisible(false)
                           setSelectedSeatId(null)
                         }}
-                        className="flex-1 px-4 py-2 rounded bg-gray-300 hover:bg-gray-400 text-gray-900 font-medium"
+                        disabled={loading}
+                        className="flex-1 px-4 py-2 rounded bg-gray-300 hover:bg-gray-400 disabled:bg-gray-400 disabled:cursor-not-allowed text-gray-900 font-medium"
                       >
                         Cancel
                       </button>
                       <button
                         onClick={handleAssignSeat}
-                        disabled={!formData.place_card_name}
-                        className="flex-1 px-4 py-2 rounded bg-primary hover:bg-primary/80 text-primary-foreground font-medium disabled:opacity-50"
+                        disabled={!formData.place_card_name || loading}
+                        className="flex-1 px-4 py-2 rounded bg-primary hover:bg-primary/80 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground font-medium flex items-center justify-center gap-2"
                       >
-                        Confirm Seat
+                        {loading && (
+                          <svg className="w-4 h-4 animate-spin" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                            <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4"></circle>
+                            <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z"></path>
+                          </svg>
+                        )}
+                        {loading ? 'Confirming...' : 'Confirm Seat'}
                       </button>
                     </div>
                   </div>
