@@ -713,7 +713,7 @@ export default function SeatingPage() {
                         console.error(err)
                       }
                     }}
-                    disabled={!formData.place_card_name}
+                    disabled={!formData.place_card_name || (showDietaryOther && !formData.dietary_other.trim())}
                     className="flex-1 px-4 py-2 rounded bg-primary hover:bg-primary/80 disabled:opacity-50 text-primary-foreground font-medium"
                   >
                     Save Changes
@@ -971,7 +971,7 @@ export default function SeatingPage() {
                       </button>
                       <button
                         onClick={handleAssignSeat}
-                        disabled={!formData.place_card_name || loading}
+                        disabled={!formData.place_card_name || loading || (showDietaryOther && !formData.dietary_other.trim())}
                         className="flex-1 px-4 py-2 rounded bg-primary hover:bg-primary/80 disabled:opacity-50 disabled:cursor-not-allowed text-primary-foreground font-medium flex items-center justify-center gap-2"
                       >
                         {loading && (

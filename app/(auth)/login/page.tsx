@@ -78,6 +78,9 @@ export default function LoginPage() {
                 className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-primary focus:border-primary"
                 placeholder="you@example.com"
               />
+              <p className="mt-1 text-xs text-gray-500">
+                Use the email address associated with your Engage account (your university email or whichever email you used to sign up for participant membership).
+              </p>
             </div>
 
             <div>
