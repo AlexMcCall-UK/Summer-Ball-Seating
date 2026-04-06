@@ -1,7 +1,7 @@
 import { createClient } from '@supabase/supabase-js'
 import { NextRequest, NextResponse } from 'next/server'
 
-export async function GET(request: NextRequest) {
+export async function GET(_request: NextRequest) {
   try {
     if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
       return NextResponse.json(
@@ -131,48 +131,6 @@ export async function POST(request: NextRequest) {
     )
   } catch (error) {
     console.error('Error managing admins:', error)
-    return NextResponse.json(
-      { error: error instanceof Error ? error.message : 'Unknown error' },
-      { status: 500 }
-    )
-  }
-}
-
-export async function GET() {
-  try {
-    if (!process.env.SUPABASE_SERVICE_ROLE_KEY) {
-      return NextResponse.json(
-        { error: 'Admin API not configured. SUPABASE_SERVICE_ROLE_KEY is missing.' },
-        { status: 500 }
-      )
-    }
-
-    const supabaseAdmin = createClient(
-      process.env.NEXT_PUBLIC_SUPABASE_URL!,
-      process.env.SUPABASE_SERVICE_ROLE_KEY
-    )
-
-    // List all admins
-    const { data: { users }, error } = await supabaseAdmin.auth.admin.listUsers()
-
-    if (error) throw error
-
-    const admins = users.filter((u) => {
-      // Check for is_admin flag in user_metadata
-      const isAdmin = (u.user_metadata as any)?.is_admin === true
-      return isAdmin
-    })
-
-    return NextResponse.json({
-      admins: admins.map((u) => ({
-        id: u.id,
-        email: u.email,
-        created_at: u.created_at,
-      })),
-      total: admins.length,
-    })
-  } catch (error) {
-    console.error('Error fetching admins:', error)
     return NextResponse.json(
       { error: error instanceof Error ? error.message : 'Unknown error' },
       { status: 500 }

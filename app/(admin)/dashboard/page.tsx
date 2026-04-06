@@ -11,9 +11,8 @@ import { Invitations } from '@/lib/types'
 
 interface DashboardStats {
   totalInvited: number
-  emailSent: number
+  usersRegistered: number
   seatsSelected: number
-  pendingEmail: number
   tableOccupancy: Array<{
     tableNumber: number
     occupied: number
@@ -89,8 +88,7 @@ export default function AdminDashboard() {
       const seatList = seats || []
 
       const totalInvited = invitationList.length
-      const emailSent = invitationList.filter(inv => inv.status === 'sent').length
-      const pendingEmail = invitationList.filter(inv => inv.status === 'pending').length
+      const usersRegistered = guestList.length
       const seatsSelected = guestList.filter(g => g.seat_id !== null).length
 
       // Calculate table occupancy
@@ -107,9 +105,8 @@ export default function AdminDashboard() {
 
       setStats({
         totalInvited,
-        emailSent,
+        usersRegistered,
         seatsSelected,
-        pendingEmail,
         tableOccupancy,
       })
     } catch (err) {
@@ -129,13 +126,13 @@ export default function AdminDashboard() {
         color: '#10b981',
       },
       {
-        name: 'Email Sent (Pending Seat)',
-        value: Math.max(0, stats.emailSent - stats.seatsSelected),
+        name: 'Users Not Yet Seated',
+        value: Math.max(0, stats.usersRegistered - stats.seatsSelected),
         color: '#3b82f6',
       },
       {
-        name: 'Added (Not Emailed)',
-        value: stats.pendingEmail,
+        name: 'Invitations Not Yet Registered',
+        value: Math.max(0, stats.totalInvited - stats.usersRegistered),
         color: '#f59e0b',
       },
     ].filter(item => item.value > 0)
@@ -190,15 +187,15 @@ export default function AdminDashboard() {
                 <p className="text-xs text-muted-foreground mt-2">of 350 guests</p>
               </div>
 
-              {/* Email Sent */}
+              {/* Users Registered */}
               <div className="bg-card rounded-lg p-6 shadow-md border border-border">
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-medium text-muted-foreground">Email Sent</h3>
+                  <h3 className="text-sm font-medium text-muted-foreground">Users Registered</h3>
                   <Mail className="w-5 h-5 text-blue-500" />
                 </div>
-                <p className="text-3xl font-bold text-foreground">{stats.emailSent}</p>
+                <p className="text-3xl font-bold text-foreground">{stats.usersRegistered}</p>
                 <p className="text-xs text-muted-foreground mt-2">
-                  {stats.emailSent > 0 ? `${Math.round((stats.emailSent / stats.totalInvited) * 100)}% of invited` : 'No emails sent yet'}
+                  {stats.totalInvited > 0 ? `${Math.round((stats.usersRegistered / stats.totalInvited) * 100)}% of invited` : 'No registrations yet'}
                 </p>
               </div>
 
@@ -210,19 +207,19 @@ export default function AdminDashboard() {
                 </div>
                 <p className="text-3xl font-bold text-foreground">{stats.seatsSelected}</p>
                 <p className="text-xs text-muted-foreground mt-2">
-                  {stats.totalInvited > 0 ? `${Math.round((stats.seatsSelected / stats.totalInvited) * 100)}% response rate` : 'No responses yet'}
+                  {stats.usersRegistered > 0 ? `${Math.round((stats.seatsSelected / stats.usersRegistered) * 100)}%  of registered` : 'No seats selected yet'}
                 </p>
               </div>
 
-              {/* Pending Email */}
+              {/* Total Invitations */}
               <div className="bg-card rounded-lg p-6 shadow-md border border-border">
                 <div className="flex items-center justify-between mb-2">
-                  <h3 className="text-sm font-medium text-muted-foreground">Pending Email</h3>
+                  <h3 className="text-sm font-medium text-muted-foreground">Total Invitations</h3>
                   <Clock className="w-5 h-5 text-amber-500" />
                 </div>
-                <p className="text-3xl font-bold text-foreground">{stats.pendingEmail}</p>
+                <p className="text-3xl font-bold text-foreground">{stats.totalInvited}</p>
                 <p className="text-xs text-muted-foreground mt-2">
-                  {stats.pendingEmail > 0 ? 'Ready to send' : 'All invitations sent'}
+                  {stats.totalInvited > 0 ? `${stats.totalInvited - stats.usersRegistered} awaiting registration` : 'No invitations yet'}
                 </p>
               </div>
             </div>
@@ -286,21 +283,21 @@ export default function AdminDashboard() {
                   <div className="flex items-center gap-4 p-4 bg-bg rounded-lg border border-border">
                     <div className="w-4 h-4 rounded-full bg-blue-500"></div>
                     <div className="flex-1">
-                      <p className="font-medium text-foreground">Email Sent (Pending Seat)</p>
-                      <p className="text-sm text-muted-foreground">Invitation sent but haven't selected seat</p>
+                      <p className="font-medium text-foreground">Registered No Seat</p>
+                      <p className="text-sm text-muted-foreground">Users registered but haven't selected seat</p>
                     </div>
                     <p className="text-2xl font-bold text-blue-500">
-                      {Math.max(0, stats.emailSent - stats.seatsSelected)}
+                      {Math.max(0, stats.usersRegistered - stats.seatsSelected)}
                     </p>
                   </div>
                   
                   <div className="flex items-center gap-4 p-4 bg-bg rounded-lg border border-border">
                     <div className="w-4 h-4 rounded-full bg-amber-500"></div>
                     <div className="flex-1">
-                      <p className="font-medium text-foreground">Added (Not Emailed)</p>
-                      <p className="text-sm text-muted-foreground">In the system but invitation not sent yet</p>
+                      <p className="font-medium text-foreground">Not Yet Registered</p>
+                      <p className="text-sm text-muted-foreground">Invitations sent but user hasn't registered</p>
                     </div>
-                    <p className="text-2xl font-bold text-amber-500">{stats.pendingEmail}</p>
+                    <p className="text-2xl font-bold text-amber-500">{Math.max(0, stats.totalInvited - stats.usersRegistered)}</p>
                   </div>
                 </div>
               </div>

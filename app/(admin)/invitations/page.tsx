@@ -134,7 +134,7 @@ export default function InvitationsPage() {
         const studentId = studentIdIndex !== -1 ? parts[studentIdIndex] : null
         const studentName = parts[studentNameIndex]
         const studentEmail = parts[studentEmailIndex]
-        const quantity = quantityIndex !== -1 ? parseInt(parts[quantityIndex], 10) : null
+        const quantity = quantityIndex !== -1 && parts[quantityIndex] ? parseInt(parts[quantityIndex], 10) : null
         const purchaseDate = purchaseDateIndex !== -1 ? parts[purchaseDateIndex] : null
 
         if (!orderId || !studentName || !studentEmail) {
@@ -195,8 +195,6 @@ export default function InvitationsPage() {
       setUploadProgress(null)
     }
   }
-
-  const pendingCount = invitations.length
 
   if (loading) {
     return (
