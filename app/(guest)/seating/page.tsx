@@ -461,21 +461,23 @@ export default function SeatingPage() {
     <div className="min-h-screen bg-background py-12 px-4">
       <div className="max-w-7xl mx-auto">
         {/* Header */}
-        <div className="mb-12 relative">
-          <div className="text-center mb-6">
-            <h1 className="text-4xl font-bold text-foreground mb-2">
-              Summer Ball Seating
-            </h1>
-            <p className="text-muted-foreground">
-              Select your seat for May 8th at 6pm
-            </p>
+        <div className="mb-12">
+          <div className="flex flex-col sm:flex-row items-center justify-between gap-4 mb-6">
+            <div className="text-center sm:text-left flex-1">
+              <h1 className="text-4xl font-bold text-foreground mb-2">
+                Summer Ball Seating
+              </h1>
+              <p className="text-muted-foreground">
+                Select your seat for May 8th at 6pm
+              </p>
+            </div>
+            <Link
+              href="/logout"
+              className="px-4 py-2 rounded-lg bg-destructive hover:bg-destructive/80 text-destructive-foreground font-medium transition-colors whitespace-nowrap flex-shrink-0"
+            >
+              Logout
+            </Link>
           </div>
-          <Link
-            href="/logout"
-            className="absolute top-0 right-0 px-4 py-2 rounded-lg bg-destructive hover:bg-destructive/80 text-destructive-foreground font-medium transition-colors"
-          >
-            Logout
-          </Link>
         </div>
 
         {/* Status Messages */}
@@ -798,7 +800,7 @@ export default function SeatingPage() {
               </h2>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-8 px-2 sm:px-4">
               {/* Left Column: Circular Table */}
               <div className="lg:col-span-2 flex justify-center">
                 <div className="relative mx-auto" style={{ width: '500px', height: '500px', maxWidth: '90vw', aspectRatio: '1' }}>
