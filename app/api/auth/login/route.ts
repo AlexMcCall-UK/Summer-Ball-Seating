@@ -31,12 +31,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Verify the invitation exists with matching email and order_id
+    // Verify the invitation exists with matching email and order_id (case-insensitive for order_id)
     const { data: invitation, error: invitationError } = await supabasePublic
       .from('invitations')
       .select('*')
       .eq('email', email)
-      .eq('order_id', order_id)
+      .ilike('order_id', order_id)
       .single()
 
     if (invitationError || !invitation) {

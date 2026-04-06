@@ -91,10 +91,19 @@ export default function LoginPage() {
                 value={orderId}
                 onChange={(e) => setOrderId(e.target.value.toUpperCase())}
                 className="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm text-gray-900 placeholder-gray-500 focus:outline-none focus:ring-primary focus:border-primary"
-                placeholder="e.g., 550e8400-e29b-41d4-a716"
+                placeholder="e.g. K9HXLP2M8T"
               />
               <p className="mt-1 text-xs text-gray-500">
-                Found in your order confirmation email
+                Found in your order confirmation email, or on the{' '}
+                <a
+                  href="https://engage.luu.org.uk/auth/events"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="text-primary hover:text-primary/80 underline"
+                >
+                  Engage dashboard
+                </a>
+                . Enter it without the leading hash (#).
               </p>
             </div>
 

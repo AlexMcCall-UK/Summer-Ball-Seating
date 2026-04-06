@@ -12,6 +12,7 @@ interface TableWithOccupancy {
   max_seats: number
   occupied_seats: number
   available_seats: number
+  is_reserved?: boolean
 }
 
 interface Seat {
@@ -41,8 +42,9 @@ export default function SeatingPage() {
     place_card_name: '',
     dietary_requirements: [] as string[],
     dietary_other: '',
-    alcohol_preference: 'non-alcoholic',
+    alcohol_preference: 'alcoholic',
   })
+  const [showDietaryOther, setShowDietaryOther] = useState(false)
   const [selectedSeatId, setSelectedSeatId] = useState<string | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
@@ -52,7 +54,7 @@ export default function SeatingPage() {
   } | null>(null)
   const [showChangeSeatConfirm, setShowChangeSeatConfirm] = useState(false)
 
-  const dietaryOptions = ['Vegetarian', 'Vegan', 'Gluten-free', 'Pescatarian']
+  const dietaryOptions = ['Vegetarian', 'Vegan', 'Halal', 'Kosher', 'Gluten free', 'Lactose Intolerant']
   const pollIntervalRef = useRef<NodeJS.Timeout | null>(null)
 
   // Check authentication on mount
@@ -136,8 +138,9 @@ export default function SeatingPage() {
               place_card_name: guest.place_card_name || '',
               dietary_requirements: dietaryReqs,
               dietary_other: guest.dietary_other || '',
-              alcohol_preference: guest.alcohol_preference || 'non-alcoholic',
+              alcohol_preference: guest.alcohol_preference || 'alcoholic',
             })
+            setShowDietaryOther(!!guest.dietary_other)
 
             // If guest has a seat, fetch seat info
             if (guest.seat_id) {
@@ -614,30 +617,40 @@ export default function SeatingPage() {
                   </div>
 
                   <div>
-                    <div className="flex items-center mb-2">
+                    <label className="flex items-center">
                       <input
                         type="checkbox"
-                        checked={formData.dietary_other !== ''}
+                        checked={showDietaryOther}
                         onChange={() => {
-                          if (formData.dietary_other !== '') {
+                          if (showDietaryOther) {
+                            // Unchecking: clear the text
                             setFormData((prev) => ({ ...prev, dietary_other: '' }))
+                            setShowDietaryOther(false)
                           } else {
-                            setFormData((prev) => ({ ...prev, dietary_other: '' }))
+                            // Checking: show the textbox
+                            setShowDietaryOther(true)
+                            // Focus the input after state updates
+                            setTimeout(() => {
+                              const input = document.querySelector('input[placeholder="e.g., Nut allergy"]') as HTMLInputElement
+                              if (input) input.focus()
+                            }, 0)
                           }
                         }}
                         className="w-4 h-4 text-primary rounded focus:ring-primary"
                       />
                       <span className="ml-2 text-sm text-gray-900">Other dietary requirement</span>
-                    </div>
-                    <input
-                      type="text"
-                      value={formData.dietary_other}
-                      onChange={(e) => {
-                        handleFormChange('dietary_other', e.target.value)
-                      }}
-                      className="w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900"
-                      placeholder="e.g., Nut allergy"
-                    />
+                    </label>
+                    {showDietaryOther && (
+                      <input
+                        type="text"
+                        value={formData.dietary_other}
+                        onChange={(e) =>
+                          handleFormChange('dietary_other', e.target.value)
+                        }
+                        className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900"
+                        placeholder="e.g., Nut allergy"
+                      />
+                    )}
                   </div>
 
                   <div>
@@ -728,21 +741,31 @@ export default function SeatingPage() {
                   key={table.id}
                   onClick={() => setSelectedTable(table.id)}
                   className={`h-40 w-40 rounded-full border-2 transition-all flex flex-col items-center justify-center ${
-                    table.available_seats > 0
+                    table.is_reserved
+                      ? 'border-border bg-muted cursor-not-allowed opacity-50'
+                      : table.available_seats > 0
                       ? 'border-secondary bg-card hover:bg-muted cursor-pointer'
                       : 'border-border bg-muted cursor-not-allowed opacity-50'
                   }`}
-                  disabled={table.available_seats === 0}
+                  disabled={table.available_seats === 0 || table.is_reserved}
                 >
                   <div className="text-3xl font-bold text-foreground">
                     Table {table.table_number}
                   </div>
-                  <div className="text-sm text-muted-foreground mt-2">
-                    {table.occupied_seats}/{table.max_seats}
-                  </div>
-                  <div className="text-xs text-muted-foreground/70 mt-1">
-                    {table.available_seats} available
-                  </div>
+                  {table.is_reserved ? (
+                    <div className="text-xs text-muted-foreground mt-2 font-semibold">
+                      Reserved for staff
+                    </div>
+                  ) : (
+                    <>
+                      <div className="text-sm text-muted-foreground mt-2">
+                        {table.occupied_seats}/{table.max_seats}
+                      </div>
+                      <div className="text-xs text-muted-foreground/70 mt-1">
+                        {table.available_seats} available
+                      </div>
+                    </>
+                  )}
                 </button>
               ))}
             </div>
@@ -887,17 +910,22 @@ export default function SeatingPage() {
                         <label className="flex items-center">
                           <input
                             type="checkbox"
-                            checked={formData.dietary_other !== ''}
+                            checked={showDietaryOther}
                             onChange={() => {
-                              if (formData.dietary_other !== '') {
+                              if (showDietaryOther) {
+                                // Unchecking: clear the text
                                 setFormData((prev) => ({ ...prev, dietary_other: '' }))
+                                setShowDietaryOther(false)
+                              } else {
+                                // Checking: show the textbox
+                                setShowDietaryOther(true)
                               }
                             }}
                             className="w-4 h-4 text-primary rounded focus:ring-primary"
                           />
                           <span className="ml-2 text-sm text-gray-900">Other dietary requirement</span>
                         </label>
-                        {formData.dietary_other !== '' && (
+                        {showDietaryOther && (
                           <input
                             type="text"
                             value={formData.dietary_other}
@@ -906,6 +934,7 @@ export default function SeatingPage() {
                             }
                             className="mt-2 w-full px-3 py-2 border border-gray-300 rounded-md text-sm text-gray-900"
                             placeholder="e.g., Nut allergy"
+                            autoFocus
                           />
                         )}
                       </div>

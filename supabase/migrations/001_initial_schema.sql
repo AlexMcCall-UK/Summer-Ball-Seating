@@ -51,10 +51,15 @@ CREATE TABLE IF NOT EXISTS public.invitations (
 );
 
 -- Tables (seating layout)
+-- Tables (seating layout)
+-- First, add is_reserved column if it doesn't exist
+ALTER TABLE IF EXISTS public.tables ADD COLUMN IF NOT EXISTS is_reserved BOOLEAN DEFAULT FALSE;
+
 CREATE TABLE IF NOT EXISTS public.tables (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   table_number INT UNIQUE NOT NULL,
   max_seats INT NOT NULL DEFAULT 10,
+  is_reserved BOOLEAN DEFAULT FALSE,
   created_at TIMESTAMP WITH TIME ZONE DEFAULT now()
 );
 

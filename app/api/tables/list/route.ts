@@ -20,7 +20,7 @@ export async function GET() {
     // Get all tables
     const { data: tables, error: tablesError } = await supabase
       .from('tables')
-      .select('id, table_number, max_seats')
+      .select('id, table_number, max_seats, is_reserved')
       .order('table_number', { ascending: true })
 
     if (tablesError) throw tablesError
@@ -54,6 +54,7 @@ export async function GET() {
       max_seats: table.max_seats,
       occupied_seats: occupancy[table.id] || 0,
       available_seats: table.max_seats - (occupancy[table.id] || 0),
+      is_reserved: table.is_reserved || false,
     }))
 
     const response = NextResponse.json({ tables: tablesWithOccupancy })

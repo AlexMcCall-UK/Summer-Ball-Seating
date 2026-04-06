@@ -20,12 +20,20 @@ interface DashboardStats {
   }>
 }
 
+interface TableData {
+  id: string
+  table_number: number
+  is_reserved: boolean
+}
+
 export default function AdminDashboard() {
   const router = useRouter()
   const [loading, setLoading] = useState(true)
   const [isAdmin, setIsAdmin] = useState(false)
   const [stats, setStats] = useState<DashboardStats | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [reservedTables, setReservedTables] = useState<TableData[]>([])
+  const [loadingReservations, setLoadingReservations] = useState(false)
 
   useEffect(() => {
     const checkAdminStatus = async () => {
@@ -137,6 +145,62 @@ export default function AdminDashboard() {
       },
     ].filter(item => item.value > 0)
   }
+
+  const fetchReservedTables = async () => {
+    try {
+      setLoadingReservations(true)
+      const { data, error } = await supabase
+        .from('tables')
+        .select('id, table_number, is_reserved')
+        .order('table_number', { ascending: true })
+      
+      if (error) throw error
+      setReservedTables(data || [])
+    } catch (err) {
+      console.error('Error fetching reserved tables:', err)
+      setError('Failed to load table reservations')
+    } finally {
+      setLoadingReservations(false)
+    }
+  }
+
+  const toggleTableReservation = async (tableId: string, currentState: boolean) => {
+    try {
+      const { data: session } = await supabase.auth.getSession()
+      const response = await fetch('/api/admin/reserve-tables', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${session?.session?.access_token}`,
+        },
+        body: JSON.stringify({ 
+          table_id: tableId, 
+          is_reserved: !currentState 
+        }),
+      })
+      
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.error || 'Failed to update table reservation')
+      }
+      
+      // Update local state
+      setReservedTables(tables =>
+        tables.map(t =>
+          t.id === tableId ? { ...t, is_reserved: !currentState } : t
+        )
+      )
+    } catch (err) {
+      alert('Failed to update table reservation: ' + (err instanceof Error ? err.message : 'Unknown error'))
+    }
+  }
+
+  // Fetch reserved tables on mount
+  useEffect(() => {
+    if (isAdmin) {
+      fetchReservedTables()
+    }
+  }, [isAdmin])
 
   if (loading) {
     return (
@@ -545,6 +609,38 @@ export default function AdminDashboard() {
                   <p className="text-xs text-muted-foreground">Remove all user accounts permanently (keeps current admin)</p>
                 </button>
               </div>
+            </div>
+
+            {/* Manage Table Reservations */}
+            <div className="bg-card rounded-lg p-6 shadow-md border border-border mb-12">
+              <h2 className="text-xl font-bold text-foreground mb-6">Manage Table Reservations</h2>
+              <p className="text-sm text-muted-foreground mb-6">
+                Reserve tables for staff. Reserved tables will appear grayed out to students.
+              </p>
+              {loadingReservations ? (
+                <p className="text-muted-foreground">Loading tables...</p>
+              ) : (
+                <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-7 gap-3">
+                  {reservedTables.map((table) => (
+                    <button
+                      key={table.id}
+                      onClick={() => toggleTableReservation(table.id, table.is_reserved)}
+                      className={`p-4 rounded-lg border-2 transition-all text-center ${
+                        table.is_reserved
+                          ? 'border-amber-500/50 bg-amber-500/10 hover:bg-amber-500/20'
+                          : 'border-border bg-bg hover:bg-muted'
+                      }`}
+                    >
+                      <p className="font-bold text-foreground">Table {table.table_number}</p>
+                      <p className={`text-xs mt-2 font-semibold ${
+                        table.is_reserved ? 'text-amber-600' : 'text-muted-foreground'
+                      }`}>
+                        {table.is_reserved ? 'Reserved' : 'Available'}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              )}
             </div>
 
             {/* Table Occupancy */}

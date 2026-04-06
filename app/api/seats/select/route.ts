@@ -123,6 +123,22 @@ export async function POST(request: NextRequest) {
       )
     }
 
+    // Check if table is reserved for staff
+    const { data: table, error: tableError } = await supabase
+      .from('tables')
+      .select('is_reserved')
+      .eq('id', seat.table_id)
+      .single()
+
+    if (tableError) throw tableError
+
+    if (table.is_reserved) {
+      return NextResponse.json(
+        { error: 'This table is reserved for staff' },
+        { status: 403 }
+      )
+    }
+
     // Get or create the guest record
     const { data: existingGuest, error: guestCheckError } = await supabase
       .from('guests')
