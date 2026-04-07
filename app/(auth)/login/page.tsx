@@ -97,7 +97,7 @@ export default function LoginPage() {
                 placeholder="e.g. K9HXLP2M8T"
               />
               <p className="mt-1 text-xs text-gray-500">
-                Found in your order confirmation email, or on the{' '}
+                Found on the{' '}
                 <a
                   href="https://engage.luu.org.uk/auth/events"
                   target="_blank"
@@ -106,7 +106,7 @@ export default function LoginPage() {
                 >
                   Engage dashboard
                 </a>
-                . Enter it without the leading hash (#).
+                . Enter it without the leading hash (#). This will also be sent to your email just after seat selection opens. This is NOT the Purchase ID in the purchase confirmation email from engage.
               </p>
             </div>
 
