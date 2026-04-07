@@ -91,16 +91,54 @@ export async function POST(request: NextRequest) {
         },
       })
 
-      if (createError || !newUser.user) {
+      // Handle race condition: if email already exists, treat as existing user
+      if (createError?.code === 'email_exists') {
+        // Query for the existing user with larger page size to ensure we find it
+        const { data: allUsers, error: listError } = await supabaseAdmin.auth.admin.listUsers({
+          perPage: 1000,
+        })
+        
+        if (listError || !allUsers.users) {
+          console.error('Failed to list users after email_exists error:', listError)
+          return NextResponse.json(
+            { error: 'Authentication service error' },
+            { status: 500 }
+          )
+        }
+
+        const foundUser = allUsers.users.find((u) => u.email === email)
+        if (!foundUser) {
+          console.error('User not found after email_exists error, users count:', allUsers.users.length)
+          return NextResponse.json(
+            { error: 'Authentication service error' },
+            { status: 500 }
+          )
+        }
+
+        userId = foundUser.id
+
+        // Update their password for this session
+        const { error: updateError } = await supabaseAdmin.auth.admin.updateUserById(userId, {
+          password: tempPassword,
+        })
+
+        if (updateError) {
+          console.error('Password update error:', updateError)
+          return NextResponse.json(
+            { error: 'Failed to prepare login' },
+            { status: 500 }
+          )
+        }
+      } else if (createError || !newUser.user) {
         console.error('User creation error:', createError)
         return NextResponse.json(
           { error: 'Failed to create user' },
           { status: 500 }
         )
+      } else {
+        userId = newUser.user.id
+        isNewUser = true
       }
-
-      userId = newUser.user.id
-      isNewUser = true
     }
 
     // Sign in with the temporary password
