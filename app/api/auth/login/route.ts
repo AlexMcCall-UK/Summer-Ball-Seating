@@ -31,11 +31,11 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Verify the invitation exists with matching email and order_id (case-insensitive for order_id)
+    // Verify the invitation exists with matching email and order_id (case-insensitive for both)
     const { data: invitation, error: invitationError } = await supabasePublic
       .from('invitations')
       .select('*')
-      .eq('email', email)
+      .ilike('email', email)
       .ilike('order_id', order_id)
       .single()
 
@@ -47,8 +47,10 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Check if user already exists
-    const { data: existingUser, error: listError } = await supabaseAdmin.auth.admin.listUsers()
+    // Check if user already exists (use large page size to handle 350+ users)
+    const { data: existingUser, error: listError } = await supabaseAdmin.auth.admin.listUsers({
+      perPage: 1000,
+    })
 
     if (listError) {
       console.error('List users error:', listError)
@@ -62,7 +64,8 @@ export async function POST(request: NextRequest) {
     let isNewUser = false
     let tempPassword = crypto.randomBytes(16).toString('hex')
 
-    const existingAuthUser = existingUser.users.find((u) => u.email === email)
+    // Case-insensitive email search
+    const existingAuthUser = existingUser.users.find((u) => u.email?.toLowerCase() === email.toLowerCase())
 
     if (existingAuthUser) {
       userId = existingAuthUser.id
@@ -92,26 +95,53 @@ export async function POST(request: NextRequest) {
       })
 
       // Handle race condition: if email already exists, treat as existing user
-      if (createError?.code === 'email_exists') {
-        // Query for the existing user with larger page size to ensure we find it
-        const { data: allUsers, error: listError } = await supabaseAdmin.auth.admin.listUsers({
-          perPage: 1000,
-        })
+      if (createError?.code === 'email_exists' || createError?.status === 422) {
+        console.log(`Email exists error detected for ${email}, attempting to find user...`)
+        console.log('Create error details:', JSON.stringify(createError))
         
-        if (listError || !allUsers.users) {
-          console.error('Failed to list users after email_exists error:', listError)
-          return NextResponse.json(
-            { error: 'Authentication service error' },
-            { status: 500 }
-          )
+        // Retry finding the user with exponential backoff (database replication delay)
+        let foundUser = null
+        const maxRetries = 4
+        let lastError = null
+
+        for (let attempt = 0; attempt < maxRetries; attempt++) {
+          if (attempt > 0) {
+            // Wait before retry: 0ms, 100ms, 200ms, 400ms
+            await new Promise((resolve) => setTimeout(resolve, 100 * Math.pow(2, attempt - 1)))
+          }
+
+          const { data: allUsers, error: listError } = await supabaseAdmin.auth.admin.listUsers({
+            perPage: 1000,
+          })
+          
+          if (listError) {
+            console.error(`Attempt ${attempt + 1}: Failed to list users:`, listError)
+            lastError = listError
+            continue
+          }
+
+          if (!allUsers.users) {
+            console.error(`Attempt ${attempt + 1}: No users data returned`)
+            continue
+          }
+
+          // Case-insensitive search since emails might be normalized differently
+          foundUser = allUsers.users.find((u) => u.email?.toLowerCase() === email.toLowerCase())
+          if (foundUser) {
+            console.log(`✓ Found user on attempt ${attempt + 1}: ${foundUser.email}`)
+            break
+          }
+          
+          console.log(`Attempt ${attempt + 1}: User not found yet (${allUsers.users.length} users searched for ${email})`)
         }
 
-        const foundUser = allUsers.users.find((u) => u.email === email)
         if (!foundUser) {
-          console.error('User not found after email_exists error, users count:', allUsers.users.length)
+          console.error(`Failed to find user after ${maxRetries} retries for email: ${email}`, lastError)
+          // Instead of hard failing, try one more thing: maybe the user creation succeeded but is just delayed
+          // Return a friendlier error
           return NextResponse.json(
-            { error: 'Authentication service error' },
-            { status: 500 }
+            { error: 'Service temporarily unavailable - please try again in a moment' },
+            { status: 503 }
           )
         }
 
