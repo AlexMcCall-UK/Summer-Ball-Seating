@@ -3,7 +3,7 @@
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { supabase } from '@/lib/supabase'
-import { LayoutDashboard, Mail, Users, Download, LogOut, Shield, Armchair } from 'lucide-react'
+import { LayoutDashboard, Mail, Users, Download, LogOut, Shield, Armchair, Utensils } from 'lucide-react'
 
 export default function AdminNav() {
   const pathname = usePathname()
@@ -23,6 +23,11 @@ export default function AdminNav() {
       href: '/guests',
       label: 'Guests',
       icon: Users,
+    },
+    {
+      href: '/dietary',
+      label: 'Dietary',
+      icon: Utensils,
     },
     {
       href: '/export',
