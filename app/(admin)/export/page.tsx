@@ -213,6 +213,72 @@ export default function ExportPage() {
     }
   }
 
+  const downloadUnregisteredInvitations = async () => {
+    try {
+      // Get the current session to retrieve the auth token
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData?.session?.access_token
+
+      if (!token) {
+        alert('Authentication failed. Please log in again.')
+        return
+      }
+
+      const res = await fetch('/api/admin/unregistered-invitations', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      })
+
+      if (!res.ok) {
+        const error = await res.json()
+        throw new Error(error.error || 'Failed to fetch unregistered invitations')
+      }
+
+      const data = await res.json()
+      const invitations = data.invitations || []
+
+      if (invitations.length === 0) {
+        alert('No unregistered invitations to export')
+        return
+      }
+
+      // CSV headers
+      const headers = ['Email', 'Student Name', 'Student ID', 'Quantity', 'Purchase Date', 'Invited Date']
+
+      // CSV rows
+      const rows = invitations.map((inv: any) => [
+        `"${inv.email}"`,
+        `"${inv.student_name || ''}"`,
+        `"${inv.student_id || ''}"`,
+        inv.quantity || '',
+        inv.purchase_date || '',
+        new Date(inv.created_at).toLocaleDateString(),
+      ])
+
+      // Combine headers and rows
+      const csv = [headers, ...rows].map((row) => row.join(',')).join('\n')
+
+      // Download
+      const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' })
+      const link = document.createElement('a')
+      const url = URL.createObjectURL(blob)
+
+      link.setAttribute('href', url)
+      link.setAttribute('download', `unregistered-invitations-${new Date().toISOString().split('T')[0]}.csv`)
+      link.style.visibility = 'hidden'
+
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+
+      alert(`Export complete! ${invitations.length} unregistered invitations exported.`)
+    } catch (err) {
+      console.error('Error downloading unregistered invitations:', err)
+      alert('Failed to download unregistered invitations: ' + (err instanceof Error ? err.message : 'Unknown error'))
+    }
+  }
+
   if (loading) {
     return (
       <div className="min-h-screen flex items-center justify-center bg-background">
@@ -278,6 +344,21 @@ export default function ExportPage() {
             >
               <Download className="w-5 h-5" />
               Download CSV ({guests.length} guests)
+            </button>
+          </div>
+
+          {/* Unregistered Invitations Export */}
+          <div className="bg-card rounded-lg p-6 shadow-md border border-border">
+            <h2 className="text-xl font-bold text-foreground mb-4">Unregistered Invitations</h2>
+            <p className="text-sm text-muted-foreground mb-6">
+              People who were invited but haven't logged in yet. Use to send reminder emails.
+            </p>
+            <button
+              onClick={downloadUnregisteredInvitations}
+              className="flex items-center gap-2 px-6 py-3 rounded-lg bg-amber-600 text-white font-medium hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed w-full justify-center"
+            >
+              <Download className="w-5 h-5" />
+              Download CSV
             </button>
           </div>
 

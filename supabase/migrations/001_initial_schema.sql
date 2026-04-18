@@ -273,6 +273,59 @@ CREATE TRIGGER update_guests_updated_at BEFORE UPDATE ON public.guests
     FOR EACH ROW EXECUTE FUNCTION update_updated_at_column();
 
 -- ============================================================================
+-- 6. RPC FUNCTIONS
+-- ============================================================================
+
+-- Function to get unregistered invitations (invitations without a guest record)
+CREATE OR REPLACE FUNCTION get_unregistered_invitations()
+RETURNS TABLE (
+  id UUID,
+  order_id TEXT,
+  email TEXT,
+  student_id TEXT,
+  student_name TEXT,
+  quantity INT,
+  purchase_date DATE,
+  created_at TIMESTAMP WITH TIME ZONE,
+  updated_at TIMESTAMP WITH TIME ZONE
+) AS $$
+BEGIN
+  RETURN QUERY
+  SELECT 
+    i.id,
+    i.order_id,
+    i.email,
+    i.student_id,
+    i.student_name,
+    i.quantity,
+    i.purchase_date,
+    i.created_at,
+    i.updated_at
+  FROM public.invitations i
+  WHERE
+    -- Group 1: Email not in auth.users (never signed up)
+    LOWER(i.email) NOT IN (
+      SELECT LOWER(u.email)
+      FROM auth.users u
+    )
+    OR
+    -- Group 2: Email in auth.users but user has no guest (signed up, no details filled)
+    (
+      LOWER(i.email) IN (
+        SELECT LOWER(u.email)
+        FROM auth.users u
+        WHERE NOT EXISTS (
+          SELECT 1 FROM public.guests g WHERE g.user_id = u.id
+        )
+      )
+    )
+  ORDER BY i.created_at DESC;
+END;
+$$ LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public;
+
+-- ============================================================================
 -- NEXT STEPS
 -- ============================================================================
 -- 1. Run this SQL in Supabase SQL Editor
