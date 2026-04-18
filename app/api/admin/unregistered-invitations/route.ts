@@ -64,11 +64,77 @@ export async function GET(request: NextRequest) {
 
     const unregisteredInvitations = data || []
 
+    // Calculate breakdown stats
+    const { data: authData, error: authError } = await supabaseAdmin.auth.admin.listUsers()
+    const { data: guestData, error: guestError } = await supabaseAdmin
+      .from('guests')
+      .select('user_id')
+
+    let neverSignedUp = 0
+    let signedUpNoGuest = 0
+
+    if (!authError && !guestError) {
+      const validAuthUserIds = new Set(authData?.users.map(u => u.id) || [])
+      const userIdsWithGuests = new Set(
+        guestData
+          ?.filter(g => g.user_id && validAuthUserIds.has(g.user_id))
+          .map(g => g.user_id) || []
+      )
+      const authEmails = new Set(authData?.users.map(u => u.email?.toLowerCase()) || [])
+      const authEmailsNoGuests = new Set(
+        authData?.users
+          .filter(u => u.email && !userIdsWithGuests.has(u.id))
+          .map(u => u.email?.toLowerCase()) || []
+      )
+
+      signedUpNoGuest = unregisteredInvitations.filter((inv: any) => {
+        return authEmailsNoGuests.has(inv.email.toLowerCase())
+      }).length
+
+      neverSignedUp = unregisteredInvitations.filter((inv: any) => {
+        return !authEmails.has(inv.email.toLowerCase())
+      }).length
+    }
+
     console.log(`Unregistered invitations from RPC: ${unregisteredInvitations.length}`)
+    console.log(`Breakdown - Never signed up: ${neverSignedUp}, Signed up no guest: ${signedUpNoGuest}`)
+
+    // Add category to each invitation
+    const invitationsWithCategory = unregisteredInvitations.map((inv: any) => {
+      let category = 'Unknown'
+      
+      if (!authError && !guestError) {
+        const authEmails = new Set(authData?.users.map(u => u.email?.toLowerCase()) || [])
+        const validAuthUserIds = new Set(authData?.users.map(u => u.id) || [])
+        const userIdsWithGuests = new Set(
+          guestData
+            ?.filter(g => g.user_id && validAuthUserIds.has(g.user_id))
+            .map(g => g.user_id) || []
+        )
+        const authEmailsNoGuests = new Set(
+          authData?.users
+            .filter(u => u.email && !userIdsWithGuests.has(u.id))
+            .map(u => u.email?.toLowerCase()) || []
+        )
+        
+        if (!authEmails.has(inv.email.toLowerCase())) {
+          category = 'Signed Up, No Details'
+        } else if (authEmailsNoGuests.has(inv.email.toLowerCase())) {
+          category = 'Never Signed Up'
+        }
+      }
+      
+      return {
+        ...inv,
+        category
+      }
+    })
 
     return NextResponse.json({
       count: unregisteredInvitations.length,
-      invitations: unregisteredInvitations,
+      neverSignedUp: signedUpNoGuest,
+      signedUpNoGuest: neverSignedUp,
+      invitations: invitationsWithCategory,
     })
   } catch (error) {
     console.error('Error in unregistered-invitations endpoint:', error)

@@ -14,6 +14,12 @@ export default function ExportPage() {
   const [isAdmin, setIsAdmin] = useState(false)
   const [guests, setGuests] = useState<Guests[]>([])
   const [error, setError] = useState<string | null>(null)
+  const [unregisteredStats, setUnregisteredStats] = useState<{
+    total: number
+    neverSignedUp: number
+    signedUpNoGuest: number
+  } | null>(null)
+  const [loadingUnregisteredStats, setLoadingUnregisteredStats] = useState(false)
 
   useEffect(() => {
     const checkAdminStatus = async () => {
@@ -33,6 +39,7 @@ export default function ExportPage() {
 
       setIsAdmin(true)
       await fetchGuests()
+      await fetchUnregisteredStats()
     }
 
     checkAdminStatus()
@@ -53,6 +60,40 @@ export default function ExportPage() {
       setError('Failed to load guests')
     } finally {
       setLoading(false)
+    }
+  }
+
+  const fetchUnregisteredStats = async () => {
+    try {
+      setLoadingUnregisteredStats(true)
+      const { data: sessionData } = await supabase.auth.getSession()
+      const token = sessionData?.session?.access_token
+
+      if (!token) {
+        throw new Error('Authentication failed')
+      }
+
+      const res = await fetch('/api/admin/unregistered-invitations', {
+        headers: {
+          'Authorization': `Bearer ${token}`,
+        },
+      })
+
+      if (!res.ok) {
+        throw new Error('Failed to fetch stats')
+      }
+
+      const data = await res.json()
+
+      setUnregisteredStats({
+        total: data.count,
+        neverSignedUp: data.neverSignedUp,
+        signedUpNoGuest: data.signedUpNoGuest,
+      })
+    } catch (err) {
+      console.error('Error fetching unregistered stats:', err)
+    } finally {
+      setLoadingUnregisteredStats(false)
     }
   }
 
@@ -244,16 +285,17 @@ export default function ExportPage() {
       }
 
       // CSV headers
-      const headers = ['Email', 'Student Name', 'Student ID', 'Quantity', 'Purchase Date', 'Invited Date']
+      const headers = ['Email', 'Student Name', 'Student ID', 'Quantity', 'Purchase Date', 'Invited Date', 'Category']
 
       // CSV rows
       const rows = invitations.map((inv: any) => [
         `"${inv.email}"`,
-        `"${inv.student_name || ''}"`,
+        `"${(inv.student_name || '').replace(/"/g, '')}"`,
         `"${inv.student_id || ''}"`,
         inv.quantity || '',
         inv.purchase_date || '',
         new Date(inv.created_at).toLocaleDateString(),
+        `"${inv.category || 'Unknown'}"`,
       ])
 
       // Combine headers and rows
@@ -353,6 +395,45 @@ export default function ExportPage() {
             <p className="text-sm text-muted-foreground mb-6">
               People who were invited but haven't logged in yet. Use to send reminder emails.
             </p>
+
+            {/* Stats Box */}
+            {unregisteredStats && (
+              <div className="mb-6">
+                <div className="bg-amber-50 dark:bg-amber-950/20 border border-amber-200 dark:border-amber-900 rounded-lg p-4 mb-3">
+                  <div className="grid grid-cols-3 gap-4">
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-amber-600 dark:text-amber-400">
+                        {unregisteredStats.total}
+                      </div>
+                      <div className="text-xs text-amber-700 dark:text-amber-300 font-medium">Total</div>
+                    </div>
+                    <div className="text-center border-l border-r border-amber-200 dark:border-amber-900">
+                      <div className="text-2xl font-bold text-red-600 dark:text-red-400">
+                        {unregisteredStats.neverSignedUp}
+                      </div>
+                      <div className="text-xs text-red-700 dark:text-red-300 font-medium">Never Signed Up</div>
+                    </div>
+                    <div className="text-center">
+                      <div className="text-2xl font-bold text-yellow-600 dark:text-yellow-400">
+                        {unregisteredStats.signedUpNoGuest}
+                      </div>
+                      <div className="text-xs text-yellow-700 dark:text-yellow-300 font-medium">Signed Up, No Details</div>
+                    </div>
+                  </div>
+                </div>
+                <div className="text-xs text-muted-foreground bg-muted/50 rounded p-3 space-y-1">
+                  <p><span className="font-semibold text-red-600 dark:text-red-400">Never Signed Up:</span> Invited but never accessed the seating system</p>
+                  <p><span className="font-semibold text-yellow-600 dark:text-yellow-400">Signed Up, No Details:</span> Created account but haven't filled in their guest information yet</p>
+                </div>
+              </div>
+            )}
+
+            {loadingUnregisteredStats && (
+              <div className="mb-6 p-4 bg-muted rounded-lg text-center">
+                <p className="text-sm text-muted-foreground">Loading stats...</p>
+              </div>
+            )}
+
             <button
               onClick={downloadUnregisteredInvitations}
               className="flex items-center gap-2 px-6 py-3 rounded-lg bg-amber-600 text-white font-medium hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed w-full justify-center"
