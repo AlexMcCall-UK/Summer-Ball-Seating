@@ -395,6 +395,14 @@ export default function AdminDashboard() {
                   <p className="text-xs text-muted-foreground">Download CSV for catering</p>
                 </Link>
 
+                <Link
+                  href="/table-management"
+                  className="block p-4 rounded-lg bg-primary/10 hover:bg-primary/20 border border-primary/50 transition"
+                >
+                  <h3 className="font-semibold text-foreground mb-1">Manage Tables</h3>
+                  <p className="text-xs text-muted-foreground">View all tables, move guests, merge tables</p>
+                </Link>
+
                 <button
                   onClick={async () => {
                     const confirmed = window.confirm(
