@@ -197,7 +197,7 @@ export default function ExportPage() {
       const seatMap = new Map(seats?.map((s: any) => [s.guest_id, { tableNumber: tableMap.get(s.table_id), seatNumber: s.seat_number }]) || [])
 
       // CSV headers
-      const headers = ['Table', 'Seat', 'Name', 'Alcohol', 'Dietary', 'User Name', 'Email']
+      const headers = ['Table', 'Seat', 'Name', 'Alcohol', 'Dietary', 'Dietary Other', 'User Name', 'Email']
 
       // CSV rows - sorted by table and seat
       const rows = guests
@@ -213,7 +213,8 @@ export default function ExportPage() {
               seatInfo?.seatNumber || '',
               `"${guest.name}"`,
               `"${guest.alcohol_preference || ''}"`,
-              `"${guest.dietary_requirement === 'Other' ? guest.dietary_other : guest.dietary_requirement || ''}"`,
+              `"${guest.dietary_requirement || ''}"`,
+              `"${guest.dietary_other || ''}"`,
               `"${userName}"`,
               `"${email}"`,
             ],
